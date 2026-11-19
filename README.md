@@ -7,7 +7,7 @@ Team: Victor Chen, Bo Wu, Sicheng Liu, Chih Yuan Tung, Shizhen Zhang
 ## Layout
 
 - `proposal/v3/` final proposal (PDF and slides)
-- `project/air_cursor.py` tilt moves the cursor (calibration, dead zone, smoothing, speed cap); a double wrist twist clicks, with the cursor held during the twist (stop-to-click)
+- `project/air_cursor.py` tilt moves the cursor (calibration, dead zone, smoothing, speed cap); a double wrist twist clicks at the spot where the cursor was before the twist
 - `project/click_model.py` Part 3: trains and evaluates the click classifier (random forest on 2.5 s windows), saves `click_model.joblib`
 - `project/save_recording.py` saves the current phyphox recording into `project/data/<name>/`
 - `project/phyphox_stream.py` prints live accelerometer and gyroscope values from phyphox
