@@ -1,0 +1,375 @@
+"""AirCursor: wrist tilt moves the cursor (Part 2), a double wrist twist clicks (Part 3).
+
+Input is phyphox remote access on a phone strapped to the wrist (stand-in until the watch works),
+or a recorded phyphox folder (replay, also usable as the demo backup).
+
+Calibration is guided: hold still, then tilt right, left, up and down when asked. The program
+learns from this which way each direction moves the gravity vector, so it works for any phone
+placement without changing settings. The result is saved to calibration.json.
+
+Clicking uses the model from click_model.py (click_model.joblib). While the wrist rotates fast,
+the cursor is held where it was just before, so the click lands there (stop-to-click).
+
+Usage:
+  python air_cursor.py http://10.0.0.213              calibrate, then control the cursor
+  python air_cursor.py http://10.0.0.213 --saved      reuse the last calibration
+  python air_cursor.py http://10.0.0.213 --show       only print tilt angles
+  python air_cursor.py --replay pilot/B_twist [--dry]  play a recording (uses the saved calibration)
+Options: --no-click turns clicking off; --print-click shows clicks without clicking;
+--dry prints speeds without moving the mouse. Stop with Ctrl+C.
+"""
+import argparse
+import csv
+import json
+import math
+import os
+import time
+from collections import deque
+
+import numpy as np
+import requests
+
+import click_model as cm
+
+# ---------------- settings (tune these) ----------------
+DEAD_ZONE_DEG = 5.0      # tilt smaller than this does not move the cursor
+MAX_SPEED = 1200.0       # pixels per second at full tilt (speed cap)
+GAMMA = 1.6              # >1: small tilts move slowly for precision, large tilts move fast
+FULL_SPEED_AT = 0.8      # full speed at this fraction of the tilt shown during calibration
+SMOOTH = 0.25            # 0..1, weight of the newest sample (lower = smoother but laggier)
+POLL_HZ = 50
+STALE_S = 0.5            # stop the cursor if no new sample arrives for this long
+CAL_NEUTRAL_S = 3.0
+CAL_HOLD_S = 2.5         # each direction: tilt and hold
+CAL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "calibration.json")
+# stop-to-click
+HOLD_GYRO = 1.5          # rad/s: faster rotation than this holds the cursor (steering is slower)
+HOLD_AFTER_S = 0.8       # keep holding this long after the fast rotation, while the click is decided
+ANCHOR_BACK_S = 0.3      # hold position = where the cursor was this long before the hold started
+BUFFER_S = 4.0           # sensor history kept for the classifier
+
+
+# ---------------- small vector helpers ----------------
+def unit(v):
+    n = math.sqrt(sum(x * x for x in v)) or 1.0
+    return [x / n for x in v]
+
+
+def sub(a, b):
+    return [x - y for x, y in zip(a, b)]
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def mean_unit(vs):
+    return unit([sum(v[i] for v in vs) / len(vs) for i in range(3)])
+
+
+def proj_deg(g, g0, u):
+    """How far gravity has tilted from neutral along direction u, in degrees."""
+    return math.degrees(math.asin(max(-1.0, min(1.0, dot(sub(g, g0), u)))))
+
+
+def tilt_angles(ax, ay, az):
+    """Pitch and roll in degrees (only for --show)."""
+    return math.degrees(math.atan2(-ax, math.hypot(ay, az))), math.degrees(math.atan2(ay, az))
+
+
+# ---------------- data sources ----------------
+class LiveSource:
+    """All new accelerometer and gyroscope samples from phyphox remote access."""
+
+    def __init__(self, url):
+        self.url = url.rstrip("/")
+        if not self.url.startswith("http"):
+            self.url = "http://" + self.url
+        self.s = requests.Session()
+        names = [b["name"] for b in self.s.get(self.url + "/config", timeout=5).json()["buffers"]]
+        find = lambda k: next(n for n in names if n.lower() == k)
+        self.acc = [find(k) for k in ("accx", "accy", "accz")]
+        self.gyr = [find(k) for k in ("gyrox", "gyroy", "gyroz")]
+        self.ta, self.tg = find("acc_time"), find("gyro_time")
+        self.s.get(self.url + "/control?cmd=start", timeout=5)   # same as pressing the play button
+        self.last_a = self.last_g = None
+        self.A, self.G = deque(), deque()     # (t, x, y, z)
+        self.fresh = False
+        self.last_new_wall = time.time()
+
+    def _fetch(self):
+        if self.last_a is None:      # first call: only the latest value, to learn the current time
+            q = [self.ta, self.tg]
+        else:
+            a, g = repr(self.last_a), repr(self.last_g)
+            q = ([f"{self.ta}={a}"] + [f"{n}={a}|{self.ta}" for n in self.acc]
+                 + [f"{self.tg}={g}"] + [f"{n}={g}|{self.tg}" for n in self.gyr])
+        d = self.s.get(self.url + "/get?" + "&".join(q), timeout=2).json()["buffer"]
+        if self.last_a is None:
+            if d[self.ta]["buffer"] and d[self.tg]["buffer"]:
+                self.last_a, self.last_g = d[self.ta]["buffer"][-1], d[self.tg]["buffer"][-1]
+            return
+        for tkey, keys, buf, attr in ((self.ta, self.acc, self.A, "last_a"), (self.tg, self.gyr, self.G, "last_g")):
+            ts = d[tkey]["buffer"]
+            cols = [d[k]["buffer"] for k in keys]
+            n = min([len(ts)] + [len(c) for c in cols])
+            for i in range(n):
+                buf.append((ts[i], cols[0][i], cols[1][i], cols[2][i]))
+            if n:
+                setattr(self, attr, ts[n - 1])
+                self.fresh = True
+                self.last_new_wall = time.time()
+            while buf and buf[-1][0] - buf[0][0] > BUFFER_S:
+                buf.popleft()
+        if time.time() - self.last_new_wall > 1.0:   # recording was cleared or restarted: start over
+            self.last_a = self.last_g = None
+            self.A.clear(), self.G.clear()
+            self.last_new_wall = time.time()
+
+    def read(self):
+        """Latest (ax, ay, az, is_new) or None if there is no data yet."""
+        self._fetch()
+        if not self.A:
+            return None
+        new, self.fresh = self.fresh, False
+        return (*self.A[-1][1:], new)
+
+    def recent(self):
+        """Sensor history as arrays: (t_acc, acc, t_gyr, gyr)."""
+        A, G = np.array(self.A), np.array(self.G)
+        return A[:, 0], A[:, 1:], G[:, 0], G[:, 1:]
+
+
+class ReplaySource:
+    """Plays a recorded phyphox folder (Accelerometer.csv + Gyroscope.csv) back in real time."""
+
+    def __init__(self, folder):
+        if folder.lower().endswith(".csv"):
+            folder = os.path.dirname(folder)
+        load = lambda f: np.array([[float(x) for x in r[:4]] for r in list(csv.reader(open(os.path.join(folder, f))))[1:] if r])
+        self.A, self.G = load("Accelerometer.csv"), load("Gyroscope.csv")
+        self.t0 = time.time()
+
+    def _now(self):
+        t = time.time() - self.t0 + self.A[0, 0]
+        if t > self.A[-1, 0]:
+            raise KeyboardInterrupt  # end of recording
+        return t
+
+    def read(self):
+        i = max(0, np.searchsorted(self.A[:, 0], self._now(), side="right") - 1)
+        return (*self.A[i, 1:], True)
+
+    def recent(self):
+        t = self._now()
+        a = self.A[(self.A[:, 0] > t - BUFFER_S) & (self.A[:, 0] <= t)]
+        g = self.G[(self.G[:, 0] > t - BUFFER_S) & (self.G[:, 0] <= t)]
+        return a[:, 0], a[:, 1:], g[:, 0], g[:, 1:]
+
+
+def wait_for_data(src):
+    while src.read() is None:
+        print("Waiting for data... (press the play button in phyphox)", end="\r")
+        time.sleep(0.3)
+
+
+# ---------------- calibration ----------------
+def collect(src, seconds, msg):
+    """Gravity directions (unit vectors) over the last 60% of the window, after the user has settled."""
+    print(msg)
+    samples, start = [], time.time()
+    end = start + seconds
+    while time.time() < end:
+        r = src.read()
+        if r and time.time() > start + 0.4 * seconds:
+            samples.append(unit(r[:3]))
+        print(f"   {end - time.time():4.1f} s ", end="\r")
+        time.sleep(1 / POLL_HZ)
+    print()
+    return mean_unit(samples)
+
+
+def calibrate(src):
+    input("\nCalibration. Strap the phone on as during use, then press Enter to start.")
+    g0 = collect(src, CAL_NEUTRAL_S, "1/5  Hold your arm in a comfortable neutral pose and keep still.")
+    gr = collect(src, CAL_HOLD_S, "2/5  Tilt RIGHT (twist the forearm) as far as is comfortable, and hold.")
+    gl = collect(src, CAL_HOLD_S, "3/5  Tilt LEFT as far as is comfortable, and hold.")
+    gu = collect(src, CAL_HOLD_S, "4/5  Point UP (tilt the whole forearm at the elbow), and hold.")
+    gd = collect(src, CAL_HOLD_S, "5/5  Point DOWN, and hold.")
+
+    ux = unit(sub(gr, gl))                        # screen right
+    uy = unit(sub(gd, gu))                        # screen down
+    uy = unit(sub(uy, [dot(uy, ux) * x for x in ux]))   # keep the two directions independent
+    cal = {"g0": g0, "ux": ux, "uy": uy,
+           "right": proj_deg(gr, g0, ux), "left": -proj_deg(gl, g0, ux),
+           "down": proj_deg(gd, g0, uy), "up": -proj_deg(gu, g0, uy)}
+    print("Tilt reached: right %.0f, left %.0f, up %.0f, down %.0f degrees"
+          % (cal["right"], cal["left"], cal["up"], cal["down"]))
+    weak = [k for k in ("right", "left", "up", "down") if cal[k] < DEAD_ZONE_DEG + 5]
+    if weak:
+        print("Warning: hardly any tilt for " + ", ".join(weak) + ". Run again and tilt further.")
+    with open(CAL_FILE, "w") as f:
+        json.dump(cal, f, indent=1)
+    return cal
+
+
+def load_calibration():
+    with open(CAL_FILE) as f:
+        cal = json.load(f)
+    print("Using saved calibration: right %.0f, left %.0f, up %.0f, down %.0f degrees"
+          % (cal["right"], cal["left"], cal["up"], cal["down"]))
+    return cal
+
+
+# ---------------- click detection ----------------
+class Clicker:
+    """Runs the click classifier on the latest window every STEP_S of sensor time."""
+
+    def __init__(self, src):
+        import joblib
+        self.src = src
+        self.model = joblib.load(cm.MODEL_FILE)
+        self.det = cm.Detector()
+        self.next_t = None
+        self.p = 0.0
+
+    def update(self):
+        """Returns (fired, sensor_time, gyro_speed_now)."""
+        ta, a, tg, g = self.src.recent()
+        if len(ta) < 2 or len(tg) < 2:
+            return False, None, 0.0
+        now = min(ta[-1], tg[-1])
+        speed = float(np.linalg.norm(g[tg > now - 0.1], axis=1).max(initial=0.0))
+        fired = False
+        if self.next_t is None:
+            self.next_t = now
+        while now >= self.next_t:
+            t0 = self.next_t - cm.WIN_S
+            if t0 >= max(ta[0], tg[0]):
+                _, A, G = cm.resample(ta, a, tg, g, t0, self.next_t)
+                self.p = self.model.predict_proba(cm.features(A, G)[None])[0, 1]
+                fired |= self.det.step(self.next_t, self.p)
+            self.next_t += cm.STEP_S
+        return fired, now, speed
+
+
+# ---------------- control ----------------
+def axis_speed(dev, reach_pos, reach_neg):
+    """Signed speed in px/s: dead zone, then a power curve up to the speed cap.
+    Full speed at FULL_SPEED_AT of the tilt reached in that direction during calibration."""
+    a = abs(dev)
+    if a < DEAD_ZONE_DEG:
+        return 0.0
+    full = max(DEAD_ZONE_DEG + 5.0, FULL_SPEED_AT * (reach_pos if dev > 0 else reach_neg))
+    r = min((a - DEAD_ZONE_DEG) / (full - DEAD_ZONE_DEG), 1.0)
+    return math.copysign(r ** GAMMA * MAX_SPEED, dev)
+
+
+def show_angles(src):
+    while True:
+        r = src.read()
+        if r:
+            p, ro = tilt_angles(*r[:3])
+            print(f"pitch {p:+7.1f}   roll {ro:+7.1f}     ", end="\r")
+        time.sleep(1 / POLL_HZ)
+
+
+def control(src, cal, dry, clicker, print_click):
+    mouse = None
+    if not dry:
+        from pynput.mouse import Button, Controller
+        mouse = Controller()
+    g = None
+    carry_x = carry_y = 0.0
+    last_new = last_loop = time.time()
+    history = deque()                 # (wall time, cursor position) for the hold anchor
+    hold_until, anchor, n_clicks = 0.0, None, 0
+    print("Controlling the cursor. Return to neutral to stop it; twist twice quickly to click; Ctrl+C to quit.")
+    while True:
+        now = time.time()
+        dt, last_loop = now - last_loop, now
+        r = src.read()
+        if r and r[3]:
+            last_new = now
+            new = unit(r[:3])
+            g = new if g is None else unit([a + SMOOTH * (b - a) for a, b in zip(g, new)])
+
+        # stop-to-click: hold the cursor during fast rotation and while the click is decided
+        fired, speed = False, 0.0
+        if clicker:
+            fired, _, speed = clicker.update()
+            if speed > HOLD_GYRO:
+                if now >= hold_until and mouse:      # hold starts: go back to the position before it
+                    old = [p for t, p in history if t <= now - ANCHOR_BACK_S]
+                    anchor = old[-1] if old else mouse.position
+                hold_until = now + HOLD_AFTER_S
+        holding = now < hold_until
+
+        dx_deg = dy_deg = vx = vy = 0.0
+        if g is not None and now - last_new <= STALE_S and not holding:   # stale data: no drift
+            dx_deg = proj_deg(g, cal["g0"], cal["ux"])
+            dy_deg = proj_deg(g, cal["g0"], cal["uy"])
+            vx = axis_speed(dx_deg, cal["right"], cal["left"])
+            vy = axis_speed(dy_deg, cal["down"], cal["up"])
+        carry_x += vx * dt
+        carry_y += vy * dt
+        mx, my = int(carry_x), int(carry_y)
+        carry_x -= mx
+        carry_y -= my
+        if mouse:
+            if holding and anchor is not None:
+                mouse.position = anchor
+            elif mx or my:
+                mouse.move(mx, my)
+            history.append((now, mouse.position))
+            while history and history[0][0] < now - 1.0:
+                history.popleft()
+        if fired:
+            n_clicks += 1
+            if mouse and not print_click:
+                mouse.click(Button.left)
+            print(f"\nCLICK {n_clicks}" + (" (not sent)" if print_click or not mouse else ""))
+            hold_until = now + 0.3           # stay put a moment after clicking
+        if not holding and now >= hold_until:
+            anchor = None
+        state = "HOLD" if holding else "    "
+        p = f" | click p {clicker.p:.2f}" if clicker else ""
+        print(f"tilt x {dx_deg:+6.1f}  y {dy_deg:+6.1f} | speed x {vx:+5.0f} y {vy:+5.0f} {state}{p}   ", end="\r")
+        time.sleep(max(0.0, 1 / POLL_HZ - (time.time() - now)))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("url", nargs="?", default="http://10.0.0.213")
+    ap.add_argument("--replay", help="recorded phyphox folder to play back instead of live data")
+    ap.add_argument("--saved", action="store_true", help="reuse the last calibration")
+    ap.add_argument("--show", action="store_true", help="only print tilt angles")
+    ap.add_argument("--dry", action="store_true", help="do not move the mouse")
+    ap.add_argument("--no-click", action="store_true", help="cursor only, no click detection")
+    ap.add_argument("--print-click", action="store_true", help="show detected clicks without clicking")
+    args = ap.parse_args()
+
+    src = ReplaySource(args.replay) if args.replay else LiveSource(args.url)
+    try:
+        wait_for_data(src)
+        if args.show:
+            show_angles(src)
+        if args.saved or args.replay:
+            if not os.path.exists(CAL_FILE):
+                raise SystemExit("No saved calibration yet. Run once with live data first.")
+            cal = load_calibration()
+        else:
+            cal = calibrate(src)
+        clicker = None
+        if not args.no_click:
+            if os.path.exists(cm.MODEL_FILE):
+                clicker = Clicker(src)
+            else:
+                print("No click model yet (run click_model.py). Cursor only.")
+        control(src, cal, args.dry, clicker, args.print_click)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+
+
+if __name__ == "__main__":
+    main()
