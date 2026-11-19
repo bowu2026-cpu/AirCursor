@@ -32,10 +32,10 @@ import requests
 import click_model as cm
 
 # ---------------- settings (tune these) ----------------
-DEAD_ZONE_DEG = 5.0      # tilt smaller than this does not move the cursor
-MAX_SPEED = 1200.0       # pixels per second at full tilt (speed cap)
-GAMMA = 1.6              # >1: small tilts move slowly for precision, large tilts move fast
-FULL_SPEED_AT = 0.8      # full speed at this fraction of the tilt shown during calibration
+DEAD_ZONE_DEG = 4.0      # tilt smaller than this does not move the cursor
+MAX_SPEED = 1600.0       # pixels per second at full tilt (speed cap)
+GAMMA = 1.4              # >1: small tilts move slowly for precision, large tilts move fast
+FULL_SPEED_AT = 0.6      # full speed at this fraction of the tilt shown during calibration
 SMOOTH = 0.25            # 0..1, weight of the newest sample (lower = smoother but laggier)
 POLL_HZ = 50             # control loop rate; each loop asks phyphox for its latest values
 STALE_S = 0.5            # stop the cursor if no new sample arrives for this long
@@ -44,7 +44,9 @@ CAL_HOLD_S = 2.5         # each direction: tilt and hold
 CAL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "calibration.json")
 # click placement: the twist itself moves the cursor a little, so the click goes back to where
 # the cursor was before the twist began (the click fires partway through the twist)
-ANCHOR_BACK_S = 1.2      # click at the cursor position this long before the click fired
+CALM_RAD_S = 1.0         # rotation slower than this counts as calm (not part of the twist)
+CALM_GAP_S = 0.25        # a calm stretch this long separates the twist from earlier motion
+MAX_BACK_S = 2.5         # never place the click further back than this
 AFTER_CLICK_S = 0.8      # keep the cursor still this long after a click (rest of the twist)
 BUFFER_S = 4.0           # sensor history kept for the classifier
 
@@ -258,6 +260,23 @@ def show_angles(src):
         time.sleep(1 / POLL_HZ)
 
 
+def twist_start_position(history, now):
+    """Cursor position just before the current twist began: walk back from now until the wrist
+    had been calm (slow rotation) for CALM_GAP_S, and take the position at that point."""
+    calm_end = None                   # (time, position) where the latest calm stretch ended
+    for t, pos, speed in reversed(history):
+        if now - t > MAX_BACK_S:
+            return calm_end[1] if calm_end else pos
+        if speed < CALM_RAD_S:
+            if calm_end is None:
+                calm_end = (t, pos)
+            if calm_end[0] - t >= CALM_GAP_S:
+                return calm_end[1]
+        else:
+            calm_end = None
+    return history[0][1] if history else None
+
+
 def control(src, cal, dry, clicker, print_click):
     mouse = None
     if not dry:
@@ -266,7 +285,7 @@ def control(src, cal, dry, clicker, print_click):
     g = None
     carry_x = carry_y = 0.0
     last_new = last_loop = time.time()
-    history = deque()                 # (wall time, cursor position), to place the click
+    history = deque()                 # (wall time, cursor position, rotation speed), to place the click
     still_until, n_clicks, next_status = 0.0, 0, 0.0
     print("Controlling the cursor. Return to neutral to stop it; twist twice quickly to click; Ctrl+C to quit.")
     while True:
@@ -293,22 +312,22 @@ def control(src, cal, dry, clicker, print_click):
         if mouse and (mx or my):
             mouse.move(mx, my)
 
-        fired = False
+        fired, speed = False, 0.0
         if clicker:
             try:
-                fired = clicker.update()[0]
+                fired, _, speed = clicker.update()
             except Exception as e:                  # never let the classifier stop the cursor
                 print(f"\nclick detection error: {e}")
         if mouse:
-            history.append((now, mouse.position))
+            history.append((now, mouse.position, speed))
             while history and history[0][0] < now - 3.0:
                 history.popleft()
         if fired:
             n_clicks += 1
             if mouse and not print_click:
-                before = [p for t, p in history if t <= now - ANCHOR_BACK_S]
-                if before:                            # where the cursor was before the twist
-                    mouse.position = before[-1]
+                aim = twist_start_position(history, now)
+                if aim is not None:
+                    mouse.position = aim
                 mouse.click(Button.left)
             print(f"\nCLICK {n_clicks}" + (" (not sent)" if print_click or not mouse else ""))
             still_until = now + AFTER_CLICK_S
