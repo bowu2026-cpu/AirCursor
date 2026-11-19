@@ -23,6 +23,7 @@ import csv
 import json
 import math
 import os
+import sys
 import threading
 import time
 from collections import deque
@@ -280,13 +281,17 @@ def axis_speed(dev, reach_pos, reach_neg):
 
 
 def screen_width():
-    """Width of the main screen in the units the mouse moves in (falls back to 1920)."""
+    """Width of the main screen in the units the mouse moves in (falls back to 1920).
+    No tkinter: the Tk bundled with macOS's Python 3.9 aborts the whole program on newer macOS."""
     try:
-        import tkinter
-        root = tkinter.Tk()
-        root.withdraw()
-        w = root.winfo_screenwidth()
-        root.destroy()
+        if os.name == "nt":
+            import ctypes
+            w = ctypes.windll.user32.GetSystemMetrics(0)          # SM_CXSCREEN
+        elif sys.platform == "darwin":
+            import Quartz                                         # installed together with pynput
+            w = int(Quartz.CGDisplayBounds(Quartz.CGMainDisplayID()).size.width)   # points
+        else:
+            w = 1920
         return w if w > 0 else 1920
     except Exception:
         return 1920
