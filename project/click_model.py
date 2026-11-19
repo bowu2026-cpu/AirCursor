@@ -133,12 +133,7 @@ def labelled_windows(folder):
             continue
         inside = any(s - CORE_MARGIN_S >= start and e + CORE_MARGIN_S <= end for s, e in gest)
         touches = any(s - PAD_S < end and e + PAD_S > start for s, e in gest)
-        if inside:
-            label = 1
-        elif not touches:
-            label = 0
-        else:
-            continue
+        label = 1 if inside else (0 if not touches else -1)     # -1: cuts a gesture, not trained on
         X.append(f), y.append(label), ends.append(end)
     return np.array(X), np.array(y), np.array(ends), gest
 
@@ -169,7 +164,8 @@ def make_model():
 
 
 def evaluate(folders):
-    """Cross-validated by time blocks: windows near each other never sit on both sides of a split."""
+    """Cross-validated by 10-second blocks: windows near each other never sit on both sides of a split.
+    The detector then runs over every window of the held-out blocks, as it would live."""
     data = {f: labelled_windows(f) for f in folders}
     X = np.concatenate([d[0] for d in data.values()])
     y = np.concatenate([d[1] for d in data.values()])
@@ -178,10 +174,14 @@ def evaluate(folders):
         groups += [k * 1000 + int(e // 10) for e in d[2]]      # 10-second blocks
         src += [f] * len(d[1])
     groups, src = np.array(groups), np.array(src)
-    from sklearn.model_selection import GroupKFold, cross_val_predict
-    p = cross_val_predict(make_model(), X, y, groups=groups, cv=GroupKFold(n_splits=5),
-                          method="predict_proba")[:, 1]
-    print(f"Windows: {len(y)} ({int(y.sum())} click). Window accuracy {((p >= 0.5) == y).mean():.3f}")
+    from sklearn.model_selection import GroupKFold
+    p = np.zeros(len(y))
+    for train, test in GroupKFold(n_splits=5).split(X, y, groups):
+        train = train[y[train] >= 0]
+        p[test] = make_model().fit(X[train], y[train]).predict_proba(X[test])[:, 1]
+    lab = y >= 0
+    print(f"Windows: {lab.sum()} labelled ({int((y == 1).sum())} click). "
+          f"Window accuracy {((p[lab] >= 0.5) == y[lab]).mean():.3f}")
     print("Event level (cross-validated, detector settings as in live use):")
     tot_g = tot_hit = tot_fp = 0
     tot_min = 0.0
@@ -206,7 +206,7 @@ def evaluate(folders):
           f"({tot_min:.1f} min)")
     if delays:
         print(f"  click fires {np.median(delays):.2f} s (median) after the last rotation peak")
-    return X, y
+    return X[lab], y[lab]
 
 
 def main():
