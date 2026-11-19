@@ -104,7 +104,7 @@ class LiveSource:
             a, g = repr(self.last_a), repr(self.last_g)
             q = ([f"{self.ta}={a}"] + [f"{n}={a}|{self.ta}" for n in self.acc]
                  + [f"{self.tg}={g}"] + [f"{n}={g}|{self.tg}" for n in self.gyr])
-        d = self.s.get(self.url + "/get?" + "&".join(q), timeout=2).json()["buffer"]
+        d = self.s.get(self.url + "/get?" + "&".join(q), timeout=(0.5, 1.0)).json()["buffer"]   # fail fast, retry next loop
         if self.last_a is None:
             if d[self.ta]["buffer"] and d[self.tg]["buffer"]:
                 self.last_a, self.last_g = d[self.ta]["buffer"][-1], d[self.tg]["buffer"][-1]
