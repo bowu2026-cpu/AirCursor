@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirCursor Targets</title>
+<style>
+  :root { --bg: #f6f4fb; --fg: #2a2140; --accent: #4f2a84; --hit: #2e8b57; --miss: #c0392b; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+               font-family: Segoe UI, Arial, sans-serif; overflow: hidden; user-select: none; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; padding: 14px 24px; display: flex; gap: 32px;
+         font-size: 22px; align-items: baseline; }
+  #bar b { font-size: 30px; color: var(--accent); }
+  #hint { position: fixed; bottom: 18px; width: 100%; text-align: center; font-size: 18px; opacity: .6; }
+  .target { position: absolute; border-radius: 50%; background: var(--accent); cursor: pointer;
+            box-shadow: 0 0 0 6px rgba(79,42,132,.18); transition: transform .08s; }
+  .target:hover { transform: scale(1.06); }
+  .flash { position: absolute; border-radius: 50%; pointer-events: none; animation: f .5s forwards; }
+  @keyframes f { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.8); } }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span>Hits <b id="hits">0</b></span>
+  <span>Misses <b id="misses">0</b></span>
+  <span>Last <b id="last">-</b></span>
+  <span>Average <b id="avg">-</b></span>
+</div>
+<div id="hint">Tilt your wrist to move, twist twice to click. Press R to reset.</div>
+<script>
+  const sizes = [140, 100, 70];             // target diameters in px, large to small
+  let hits = 0, misses = 0, times = [], shown = 0, target = null;
+
+  function flash(x, y, d, color) {
+    const f = document.createElement('div');
+    f.className = 'flash';
+    Object.assign(f.style, { left: x + 'px', top: y + 'px', width: d + 'px', height: d + 'px', background: color });
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 500);
+  }
+
+  function next() {
+    if (target) target.remove();
+    const d = sizes[Math.floor(Math.random() * sizes.length)];
+    const W = innerWidth, H = innerHeight, m = 90;
+    const x = m + Math.random() * (W - 2 * m - d), y = m + Math.random() * (H - 2 * m - d);
+    target = document.createElement('div');
+    target.className = 'target';
+    Object.assign(target.style, { left: x + 'px', top: y + 'px', width: d + 'px', height: d + 'px' });
+    target.addEventListener('mousedown', e => {
+      e.stopPropagation();
+      const t = (performance.now() - shown) / 1000;
+      hits++; times.push(t);
+      flash(x, y, d, 'var(--hit)');
+      update(t);
+      next();
+    });
+    document.body.appendChild(target);
+    shown = performance.now();
+  }
+
+  function update(t) {
+    document.getElementById('hits').textContent = hits;
+    document.getElementById('misses').textContent = misses;
+    if (t !== undefined) document.getElementById('last').textContent = t.toFixed(1) + ' s';
+    if (times.length) document.getElementById('avg').textContent =
+      (times.reduce((a, b) => a + b, 0) / times.length).toFixed(1) + ' s';
+  }
+
+  document.addEventListener('mousedown', e => {      // a click that missed the target
+    misses++;
+    flash(e.clientX - 20, e.clientY - 20, 40, 'var(--miss)');
+    update();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'r' || e.key === 'R') {
+      hits = misses = 0; times = [];
+      ['last', 'avg'].forEach(id => document.getElementById(id).textContent = '-');
+      update(); next();
+    }
+  });
+  next();
+</script>
+</body>
+</html>
