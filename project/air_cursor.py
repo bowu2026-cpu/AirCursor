@@ -36,8 +36,9 @@ DEAD_ZONE_DEG = 5.0      # tilt smaller than this does not move the cursor
 MAX_SPEED = 1200.0       # pixels per second at full tilt (speed cap)
 GAMMA = 1.6              # >1: small tilts move slowly for precision, large tilts move fast
 FULL_SPEED_AT = 0.8      # full speed at this fraction of the tilt shown during calibration
-SMOOTH = 0.25            # 0..1, weight of the newest sample (lower = smoother but laggier)
-POLL_HZ = 50
+SMOOTH = 0.5             # 0..1, weight of the newest reading (lower = smoother but laggier)
+POLL_HZ = 50             # control loop rate
+FETCH_HZ = 15            # requests per second to phyphox (each one returns all new samples)
 STALE_S = 0.5            # stop the cursor if no new sample arrives for this long
 CAL_NEUTRAL_S = 3.0
 CAL_HOLD_S = 2.5         # each direction: tilt and hold
@@ -96,6 +97,7 @@ class LiveSource:
         self.A, self.G = deque(), deque()     # (t, x, y, z)
         self.fresh = False
         self.last_new_wall = time.time()
+        self.next_fetch = 0.0
 
     def _fetch(self):
         if self.last_a is None:      # first call: only the latest value, to learn the current time
@@ -128,10 +130,14 @@ class LiveSource:
 
     def read(self):
         """Latest (ax, ay, az, is_new) or None if there is no data yet."""
-        try:
-            self._fetch()
-        except (requests.RequestException, ValueError, KeyError):
-            pass                     # network hiccup: keep the last data, try again next loop
+        # phyphox closes the connection after every reply, so each request is a new connection.
+        # Too many per second and the phone starts refusing them; each fetch returns every new sample anyway.
+        if time.time() >= self.next_fetch:
+            self.next_fetch = time.time() + 1 / FETCH_HZ
+            try:
+                self._fetch()
+            except (requests.RequestException, ValueError, KeyError):
+                self.next_fetch = time.time() + 0.5     # network hiccup: keep the last data, retry shortly
         if not self.A:
             return None
         new, self.fresh = self.fresh, False
