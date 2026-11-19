@@ -292,7 +292,7 @@ def control(src, cal, dry, clicker, print_click):
     carry_x = carry_y = 0.0
     last_new = last_loop = time.time()
     history = deque()                 # (wall time, cursor position) for the hold anchor
-    hold_until, anchor, n_clicks = 0.0, None, 0
+    hold_until, anchor, n_clicks, next_status = 0.0, None, 0, 0.0
     print("Controlling the cursor. Return to neutral to stop it; twist twice quickly to click; Ctrl+C to quit.")
     while True:
         now = time.time()
@@ -344,13 +344,30 @@ def control(src, cal, dry, clicker, print_click):
             hold_until = now + 0.3           # stay put a moment after clicking
         if not holding and now >= hold_until:
             anchor = None
-        state = "NO DATA" if now - last_new > STALE_S else ("HOLD" if holding else "    ")
-        p = f" | click p {clicker.p:.2f}" if clicker else ""
-        print(f"tilt x {dx_deg:+6.1f}  y {dy_deg:+6.1f} | speed x {vx:+5.0f} y {vy:+5.0f} {state}{p}   ", end="\r")
+        if now >= next_status:                     # status line 10 times a second is enough
+            next_status = now + 0.1
+            state = "NO DATA" if now - last_new > STALE_S else ("HOLD" if holding else "    ")
+            p = f" | click p {clicker.p:.2f}" if clicker else ""
+            print(f"tilt x {dx_deg:+6.1f}  y {dy_deg:+6.1f} | speed x {vx:+5.0f} y {vy:+5.0f} {state}{p}   ",
+                  end="\r", flush=True)
         time.sleep(max(0.0, 1 / POLL_HZ - (time.time() - now)))
 
 
+def disable_quick_edit():
+    """Windows console: a mouse click in the terminal starts text selection (QuickEdit), which pauses
+    the program at its next print, so the cursor freezes. Our own clicks can land on the terminal."""
+    if os.name != "nt":
+        return
+    import ctypes
+    k = ctypes.windll.kernel32
+    h = k.GetStdHandle(-10)                   # console input
+    mode = ctypes.c_uint32()
+    if k.GetConsoleMode(h, ctypes.byref(mode)):
+        k.SetConsoleMode(h, (mode.value & ~0x0040) | 0x0080)   # QuickEdit off, extended flags on
+
+
 def main():
+    disable_quick_edit()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("url", nargs="?", default="http://10.0.0.213")
     ap.add_argument("--replay", help="recorded phyphox folder to play back instead of live data")
