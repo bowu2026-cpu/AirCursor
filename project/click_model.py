@@ -195,9 +195,8 @@ def evaluate(folders):
         gest = d[3]
         hit = sum(any(s <= c <= e_ + WIN_S for c in clicks) for s, e_ in gest)
         fp = sum(not any(s <= c <= e_ + WIN_S for s, e_ in gest) for c in clicks)
-        delay = [min(c - e_ for c in clicks if e_ <= c <= e_ + WIN_S) for s, e_ in gest
-                 if any(e_ <= c <= e_ + WIN_S for c in clicks)]
-        delays += delay
+        delays += [min(c for c in clicks if s <= c <= e_ + WIN_S) - e_ for s, e_ in gest
+                   if any(s <= c <= e_ + WIN_S for c in clicks)]
         minutes = (d[2][-1] - d[2][0] + WIN_S) / 60 if len(d[2]) else 0
         tot_g, tot_hit, tot_fp, tot_min = tot_g + len(gest), tot_hit + hit, tot_fp + fp, tot_min + minutes
         print(f"  {os.path.basename(f):<14} gestures {len(gest):>2}  detected {hit:>2}  "
@@ -205,7 +204,8 @@ def evaluate(folders):
     print(f"  total          gestures {tot_g:>2}  detected {tot_hit:>2}  false clicks {tot_fp:>2}  "
           f"({tot_min:.1f} min)")
     if delays:
-        print(f"  click fires {np.median(delays):.2f} s (median) after the last rotation peak")
+        print(f"  click fires {np.median(delays):+.2f} s (median) relative to the last rotation peak "
+              "(negative: before the gesture has finished)")
     return X[lab], y[lab]
 
 
