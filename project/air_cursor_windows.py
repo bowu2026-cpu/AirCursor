@@ -11,10 +11,10 @@ Clicking uses the model from click_model.py (click_model.joblib). The click is p
 cursor was just before the twist began, and the cursor stays still for a moment afterwards.
 
 Usage:
-  python air_cursor.py http://10.0.0.213              calibrate, then control the cursor
-  python air_cursor.py http://10.0.0.213 --saved      reuse the last calibration
-  python air_cursor.py http://10.0.0.213 --show       only print tilt angles
-  python air_cursor.py --replay pilot/B_twist [--dry]  play a recording (uses the saved calibration)
+  python air_cursor_windows.py http://10.0.0.213              calibrate, then control the cursor
+  python air_cursor_windows.py http://10.0.0.213 --saved      reuse the last calibration
+  python air_cursor_windows.py http://10.0.0.213 --show       only print tilt angles
+  python air_cursor_windows.py --replay pilot/B_twist [--dry]  play a recording (uses the saved calibration)
 Options: --no-click turns clicking off; --print-click shows clicks without clicking;
 --dry prints speeds without moving the mouse. Stop with Ctrl+C.
 """
@@ -23,6 +23,7 @@ import csv
 import json
 import math
 import os
+import threading
 import time
 from collections import deque
 
@@ -32,19 +33,23 @@ import requests
 import click_model as cm
 
 # ---------------- settings (tune these) ----------------
-DEAD_ZONE_DEG = 5.0      # tilt smaller than this does not move the cursor
-MAX_SPEED = 1200.0       # pixels per second at full tilt (speed cap)
-GAMMA = 1.6              # >1: small tilts move slowly for precision, large tilts move fast
-FULL_SPEED_AT = 0.8      # full speed at this fraction of the tilt shown during calibration
+DEAD_ZONE_DEG = 4.0      # tilt smaller than this does not move the cursor
+MAX_SPEED = 1600.0       # pixels per second at full tilt (speed cap)
+GAMMA = 1.4              # >1: small tilts move slowly for precision, large tilts move fast
+FULL_SPEED_AT = 0.6      # full speed at this fraction of the tilt shown during calibration
 SMOOTH = 0.25            # 0..1, weight of the newest sample (lower = smoother but laggier)
-POLL_HZ = 50             # control loop rate; each loop asks phyphox for its latest values
+POLL_HZ = 100            # control loop rate (cursor updates per second)
+FETCH_HZ = 50            # requests per second to phyphox for its latest values (background thread)
+SPEED_TAU_S = 0.08       # cursor speed eases toward the new value over about this long (smooth motion)
 STALE_S = 0.5            # stop the cursor if no new sample arrives for this long
 CAL_NEUTRAL_S = 3.0
 CAL_HOLD_S = 2.5         # each direction: tilt and hold
 CAL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "calibration.json")
 # click placement: the twist itself moves the cursor a little, so the click goes back to where
 # the cursor was before the twist began (the click fires partway through the twist)
-ANCHOR_BACK_S = 1.2      # click at the cursor position this long before the click fired
+CALM_RAD_S = 1.0         # rotation slower than this counts as calm (not part of the twist)
+CALM_GAP_S = 0.25        # a calm stretch this long separates the twist from earlier motion
+MAX_BACK_S = 2.5         # never place the click further back than this
 AFTER_CLICK_S = 0.8      # keep the cursor still this long after a click (rest of the twist)
 BUFFER_S = 4.0           # sensor history kept for the classifier
 
@@ -92,35 +97,44 @@ class LiveSource:
         self.keys = [find(k) for k in ("accx", "accy", "accz", "acc_time", "gyrox", "gyroy", "gyroz", "gyro_time")]
         self.s.get(self.url + "/control?cmd=start", timeout=5)   # same as pressing the play button
         self.A, self.G = deque(), deque()     # (t, x, y, z)
-        self.retry_at = 0.0
+        self.lock = threading.Lock()
+        self.new_a = False
+        # fetching runs in the background, so a slow reply from the phone never stalls the cursor
+        threading.Thread(target=self._fetch_loop, daemon=True).start()
 
-    def read(self):
-        """Returns (ax, ay, az, is_new) or None if there is no data yet."""
-        if time.time() >= self.retry_at:
+    def _fetch_loop(self):
+        while True:
+            start = time.time()
             try:
                 d = self.s.get(self.url + "/get?" + "&".join(self.keys), timeout=(0.5, 1.0)).json()["buffer"]
                 v = [d[k]["buffer"][-1] if d[k]["buffer"] else None for k in self.keys]
             except (requests.RequestException, ValueError, KeyError):
-                self.retry_at = time.time() + 0.3    # network hiccup: keep the last data, retry shortly
-                v = [None]
-            new_a = False
+                time.sleep(0.3)                      # network hiccup: keep the last data, retry shortly
+                continue
             if None not in v:
-                for buf, row in ((self.A, v[3:4] + v[0:3]), (self.G, v[7:8] + v[4:7])):
-                    if buf and row[0] < buf[-1][0]:  # recording was cleared: start over
-                        buf.clear()
-                    if not buf or row[0] > buf[-1][0]:
-                        buf.append(tuple(row))
-                        new_a |= buf is self.A
-                    while buf and buf[-1][0] - buf[0][0] > BUFFER_S:
-                        buf.popleft()
+                with self.lock:
+                    for buf, row in ((self.A, v[3:4] + v[0:3]), (self.G, v[7:8] + v[4:7])):
+                        if buf and row[0] < buf[-1][0]:  # recording was cleared: start over
+                            buf.clear()
+                        if not buf or row[0] > buf[-1][0]:
+                            buf.append(tuple(row))
+                            self.new_a |= buf is self.A
+                        while buf and buf[-1][0] - buf[0][0] > BUFFER_S:
+                            buf.popleft()
+            time.sleep(max(0.0, 1 / FETCH_HZ - (time.time() - start)))   # at most FETCH_HZ requests/s
+
+    def read(self):
+        """Returns (ax, ay, az, is_new) or None if there is no data yet. Never waits for the network."""
+        with self.lock:
             if not self.A:
                 return None
-            return (*self.A[-1][1:], new_a)
-        return (*self.A[-1][1:], False) if self.A else None
+            new, self.new_a = self.new_a, False
+            return (*self.A[-1][1:], new)
 
     def recent(self):
         """Sensor history as arrays: (t_acc, acc, t_gyr, gyr)."""
-        A, G = np.array(self.A).reshape(-1, 4), np.array(self.G).reshape(-1, 4)
+        with self.lock:
+            A, G = np.array(self.A).reshape(-1, 4), np.array(self.G).reshape(-1, 4)
         return A[:, 0], A[:, 1:], G[:, 0], G[:, 1:]
 
 
@@ -207,15 +221,22 @@ def load_calibration():
 
 # ---------------- click detection ----------------
 class Clicker:
-    """Runs the click classifier on the latest window every STEP_S of sensor time."""
+    """Runs the click classifier on the latest window every STEP_S of sensor time.
+    Every window is logged to logs/<start time>.csv so problems can be looked at afterwards."""
 
     def __init__(self, src):
         import joblib
         self.src = src
         self.model = joblib.load(cm.MODEL_FILE)
+        self.model.n_jobs = 1             # one window at a time: threads only add overhead (27 ms -> 9 ms)
         self.det = cm.Detector()
         self.next_t = None
         self.p = 0.0
+        self.skipped = 0
+        log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+        os.makedirs(log_dir, exist_ok=True)
+        self.log = open(os.path.join(log_dir, time.strftime("%Y%m%d_%H%M%S") + ".csv"), "w", buffering=1)
+        self.log.write("wall_time,sensor_time,p,fired,gyro_speed,acc_samples,gyro_samples,skipped\n")
 
     def update(self):
         """Returns (fired, sensor_time, gyro_speed_now)."""
@@ -227,12 +248,20 @@ class Clicker:
         fired = False
         if self.next_t is None or now < self.next_t - 5.0:
             self.next_t = now
+        if now - self.next_t > 0.5:      # fell behind (slow loop): skip old windows instead of lagging
+            self.skipped += int((now - self.next_t) / cm.STEP_S)
+            self.next_t = now
         while now >= self.next_t:
             t0 = self.next_t - cm.WIN_S
             if t0 >= max(ta[0], tg[0]):
                 _, A, G = cm.resample(ta, a, tg, g, t0, self.next_t)
                 self.p = self.model.predict_proba(cm.features(A, G)[None])[0, 1]
-                fired |= self.det.step(self.next_t, self.p)
+                f = self.det.step(self.next_t, self.p)
+                fired |= f
+                n_a = int((ta > t0).sum())
+                n_g = int((tg > t0).sum())
+                self.log.write(f"{time.time():.3f},{self.next_t:.3f},{self.p:.3f},{int(f)},{speed:.2f},"
+                               f"{n_a},{n_g},{self.skipped}\n")
             self.next_t += cm.STEP_S
         return fired, now, speed
 
@@ -258,15 +287,32 @@ def show_angles(src):
         time.sleep(1 / POLL_HZ)
 
 
+def twist_start_position(history, now):
+    """Cursor position just before the current twist began: walk back from now until the wrist
+    had been calm (slow rotation) for CALM_GAP_S, and take the position at that point."""
+    calm_end = None                   # (time, position) where the latest calm stretch ended
+    for t, pos, speed in reversed(history):
+        if now - t > MAX_BACK_S:
+            return calm_end[1] if calm_end else pos
+        if speed < CALM_RAD_S:
+            if calm_end is None:
+                calm_end = (t, pos)
+            if calm_end[0] - t >= CALM_GAP_S:
+                return calm_end[1]
+        else:
+            calm_end = None
+    return history[0][1] if history else None
+
+
 def control(src, cal, dry, clicker, print_click):
     mouse = None
     if not dry:
         from pynput.mouse import Button, Controller
         mouse = Controller()
     g = None
-    carry_x = carry_y = 0.0
+    carry_x = carry_y = cur_vx = cur_vy = 0.0
     last_new = last_loop = time.time()
-    history = deque()                 # (wall time, cursor position), to place the click
+    history = deque()                 # (wall time, cursor position, rotation speed), to place the click
     still_until, n_clicks, next_status = 0.0, 0, 0.0
     print("Controlling the cursor. Return to neutral to stop it; twist twice quickly to click; Ctrl+C to quit.")
     while True:
@@ -285,30 +331,39 @@ def control(src, cal, dry, clicker, print_click):
             vy = axis_speed(dy_deg, cal["down"], cal["up"])
         if now < still_until:                                 # just clicked: let the twist finish
             vx = vy = 0.0
-        carry_x += vx * dt
-        carry_y += vy * dt
+        # ease the actual speed toward the target: new samples arrive ~36 times a second, and jumping
+        # straight to each new speed makes the motion look stepped
+        k = 1.0 - math.exp(-dt / SPEED_TAU_S)
+        cur_vx += k * (vx - cur_vx)
+        cur_vy += k * (vy - cur_vy)
+        if vx == 0.0 and abs(cur_vx) < 20:                  # settle fully at rest
+            cur_vx = 0.0
+        if vy == 0.0 and abs(cur_vy) < 20:
+            cur_vy = 0.0
+        carry_x += cur_vx * dt
+        carry_y += cur_vy * dt
         mx, my = int(carry_x), int(carry_y)
         carry_x -= mx
         carry_y -= my
         if mouse and (mx or my):
             mouse.move(mx, my)
 
-        fired = False
+        fired, speed = False, 0.0
         if clicker:
             try:
-                fired = clicker.update()[0]
+                fired, _, speed = clicker.update()
             except Exception as e:                  # never let the classifier stop the cursor
                 print(f"\nclick detection error: {e}")
         if mouse:
-            history.append((now, mouse.position))
+            history.append((now, mouse.position, speed))
             while history and history[0][0] < now - 3.0:
                 history.popleft()
         if fired:
             n_clicks += 1
             if mouse and not print_click:
-                before = [p for t, p in history if t <= now - ANCHOR_BACK_S]
-                if before:                            # where the cursor was before the twist
-                    mouse.position = before[-1]
+                aim = twist_start_position(history, now)
+                if aim is not None:
+                    mouse.position = aim
                 mouse.click(Button.left)
             print(f"\nCLICK {n_clicks}" + (" (not sent)" if print_click or not mouse else ""))
             still_until = now + AFTER_CLICK_S
