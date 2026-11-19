@@ -11,10 +11,10 @@ Clicking uses the model from click_model.py (click_model.joblib). The click is p
 cursor was just before the twist began, and the cursor stays still for a moment afterwards.
 
 Usage:
-  python air_cursor.py http://10.0.0.213              calibrate, then control the cursor
-  python air_cursor.py http://10.0.0.213 --saved      reuse the last calibration
-  python air_cursor.py http://10.0.0.213 --show       only print tilt angles
-  python air_cursor.py --replay pilot/B_twist [--dry]  play a recording (uses the saved calibration)
+  python air_cursor_mac.py http://10.0.0.213              calibrate, then control the cursor
+  python air_cursor_mac.py http://10.0.0.213 --saved      reuse the last calibration
+  python air_cursor_mac.py http://10.0.0.213 --show       only print tilt angles
+  python air_cursor_mac.py --replay pilot/B_twist [--dry]  play a recording (uses the saved calibration)
 Options: --no-click turns clicking off; --print-click shows clicks without clicking;
 --dry prints speeds without moving the mouse. Stop with Ctrl+C.
 """
