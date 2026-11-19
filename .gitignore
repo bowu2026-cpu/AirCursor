@@ -14,3 +14,6 @@ __pycache__/
 
 # personal calibration
 project/calibration.json
+
+# session logs from air_cursor
+project/logs/

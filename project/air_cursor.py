@@ -209,15 +209,22 @@ def load_calibration():
 
 # ---------------- click detection ----------------
 class Clicker:
-    """Runs the click classifier on the latest window every STEP_S of sensor time."""
+    """Runs the click classifier on the latest window every STEP_S of sensor time.
+    Every window is logged to logs/<start time>.csv so problems can be looked at afterwards."""
 
     def __init__(self, src):
         import joblib
         self.src = src
         self.model = joblib.load(cm.MODEL_FILE)
+        self.model.n_jobs = 1             # one window at a time: threads only add overhead (27 ms -> 9 ms)
         self.det = cm.Detector()
         self.next_t = None
         self.p = 0.0
+        self.skipped = 0
+        log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+        os.makedirs(log_dir, exist_ok=True)
+        self.log = open(os.path.join(log_dir, time.strftime("%Y%m%d_%H%M%S") + ".csv"), "w", buffering=1)
+        self.log.write("wall_time,sensor_time,p,fired,gyro_speed,acc_samples,gyro_samples,skipped\n")
 
     def update(self):
         """Returns (fired, sensor_time, gyro_speed_now)."""
@@ -229,12 +236,20 @@ class Clicker:
         fired = False
         if self.next_t is None or now < self.next_t - 5.0:
             self.next_t = now
+        if now - self.next_t > 0.5:      # fell behind (slow loop): skip old windows instead of lagging
+            self.skipped += int((now - self.next_t) / cm.STEP_S)
+            self.next_t = now
         while now >= self.next_t:
             t0 = self.next_t - cm.WIN_S
             if t0 >= max(ta[0], tg[0]):
                 _, A, G = cm.resample(ta, a, tg, g, t0, self.next_t)
                 self.p = self.model.predict_proba(cm.features(A, G)[None])[0, 1]
-                fired |= self.det.step(self.next_t, self.p)
+                f = self.det.step(self.next_t, self.p)
+                fired |= f
+                n_a = int((ta > t0).sum())
+                n_g = int((tg > t0).sum())
+                self.log.write(f"{time.time():.3f},{self.next_t:.3f},{self.p:.3f},{int(f)},{speed:.2f},"
+                               f"{n_a},{n_g},{self.skipped}\n")
             self.next_t += cm.STEP_S
         return fired, now, speed
 

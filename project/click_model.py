@@ -35,8 +35,11 @@ PAD_S = 0.5           # non-click windows stay this far away from the peaks
 # live detector
 P_CLICK = 0.6         # probability needed
 K_CONSEC = 2          # for this many consecutive windows
+LIVE_POLL_HZ = 36     # the live program gets about this many samples per second
+POLL_COPIES = 2       # polled copies of each recording added to the training data
 COOLDOWN_S = 1.5      # no second click within this time
 P_REARM = 0.3         # the probability must fall below this before the next click
+REARM_S = 3.0         # ...or this much time must pass (steering can keep it from falling)
 
 
 # ---------------- loading ----------------
@@ -55,9 +58,24 @@ def resample(t_acc, acc, t_gyr, gyr, t0=None, t1=None):
     return t, A, G
 
 
-def load_recording(folder):
+def simulate_polling(ta, a, tg, g, hz, seed):
+    """What the live program sees: it asks phyphox for the latest value about `hz` times a second
+    (irregularly), so it gets roughly every third sample instead of all of them."""
+    rng = np.random.default_rng(seed)
+    t0, t1 = max(ta[0], tg[0]), min(ta[-1], tg[-1])
+    steps = np.clip(rng.normal(1 / hz, 0.3 / hz, int((t1 - t0) * hz * 1.5) + 10), 0.3 / hz, None)
+    polls = t0 + np.cumsum(steps)
+    polls = polls[polls < t1]
+    ia = np.unique(np.searchsorted(ta, polls, side="right") - 1)
+    ig = np.unique(np.searchsorted(tg, polls, side="right") - 1)
+    return ta[ia], a[ia], tg[ig], g[ig]
+
+
+def load_recording(folder, poll_hz=None, seed=0):
     ta, a = _read_csv(os.path.join(folder, "Accelerometer.csv"))
     tg, g = _read_csv(os.path.join(folder, "Gyroscope.csv"))
+    if poll_hz:
+        ta, a, tg, g = simulate_polling(ta, a, tg, g, poll_hz, seed)
     return resample(ta, a, tg, g)
 
 
@@ -84,12 +102,26 @@ def find_gestures(t, G):
 
 
 # ---------------- features ----------------
+def principal_axes(X):
+    """Signal along its own main directions in this window (largest variation first), plus the
+    share of variation on each. Unlike the phone's x/y/z axes, these do not change when the phone
+    is strapped on at a different angle."""
+    Xc = X - X.mean(0)
+    w, V = np.linalg.eigh(Xc.T @ Xc)
+    order = np.argsort(w)[::-1]
+    w = np.clip(w[order], 0, None)
+    return (Xc @ V[:, order]).T, w / (w.sum() + 1e-9)
+
+
 def features(A, G):
-    """Feature vector for one window (rows = samples at FS)."""
+    """Feature vector for one window (rows = samples at FS). Independent of how the phone is
+    oriented on the wrist: magnitudes, and signals along the window's own principal axes."""
     gm = np.linalg.norm(G, axis=1)
     am = np.linalg.norm(A, axis=1)
-    f = []
-    for s in list(G.T) + [gm, am - 9.81] + list(A.T):
+    g_axes, g_share = principal_axes(G)
+    a_axes, a_share = principal_axes(A)
+    f = list(g_share) + list(a_share)
+    for s in list(g_axes) + [gm, am - 9.81] + list(a_axes):
         d = np.diff(s)
         f += [s.std(), np.abs(s).max(), s.max() - s.min(), np.abs(d).mean()]
     n = len(gm)
@@ -108,8 +140,6 @@ def features(A, G):
         f.append(abs(tops[0][int(np.argmax(gm[tops[0]]))] - tops[1][int(np.argmax(gm[tops[1]]))]) / FS)
     else:
         f.append(0.0)
-    e = (G ** 2).sum(0)
-    f.append(e.max() / (e.sum() + 1e-9))        # how much of the rotation is about one axis
     f.append(np.argmax(gm) / n)                 # where the strongest rotation is in the window
     return np.array(f, dtype=float)
 
@@ -123,9 +153,12 @@ def windows(t, A, G):
     return out
 
 
-def labelled_windows(folder):
+def labelled_windows(folder, poll_hz=None, seed=0):
+    """Labels always come from the full-rate recording; the windows from the (optionally polled) copy."""
     t, A, G = load_recording(folder)
     gest = find_gestures(t, G) if is_click_recording(folder) else []
+    if poll_hz:
+        t, A, G = load_recording(folder, poll_hz, seed)
     X, y, ends = [], [], []
     for end, f in windows(t, A, G):
         start = end - WIN_S
@@ -141,14 +174,14 @@ def labelled_windows(folder):
 # ---------------- detector (shared by evaluation and live use) ----------------
 class Detector:
     """Fires once per gesture: K_CONSEC windows above P_CLICK, then it waits until the
-    probability has dropped below P_REARM again (and COOLDOWN_S has passed)."""
+    probability has dropped below P_REARM again or REARM_S has passed (and COOLDOWN_S)."""
 
     def __init__(self):
         self.run, self.last_click, self.armed = 0, -1e9, True
 
     def step(self, t, p):
         """Feed one window probability; returns True when a click fires."""
-        if p < P_REARM:
+        if p < P_REARM or t - self.last_click > REARM_S:
             self.armed = True
         self.run = self.run + 1 if p >= P_CLICK else 0
         if self.armed and self.run >= K_CONSEC and t - self.last_click > COOLDOWN_S:
@@ -165,29 +198,41 @@ def make_model():
 
 def evaluate(folders):
     """Cross-validated by 10-second blocks: windows near each other never sit on both sides of a split.
-    The detector then runs over every window of the held-out blocks, as it would live."""
-    data = {f: labelled_windows(f) for f in folders}
-    X = np.concatenate([d[0] for d in data.values()])
-    y = np.concatenate([d[1] for d in data.values()])
-    groups, src = [], []
-    for k, (f, d) in enumerate(data.items()):
-        groups += [k * 1000 + int(e // 10) for e in d[2]]      # 10-second blocks
-        src += [f] * len(d[1])
-    groups, src = np.array(groups), np.array(src)
+    Training uses the full-rate recordings plus copies polled like the live program; testing uses a
+    separate polled copy, so the numbers reflect live use. The detector runs over every window."""
+    sets = {}                         # kind -> {folder: (X, y, ends, gestures)}
+    sets["full"] = {f: labelled_windows(f) for f in folders}
+    for k in range(POLL_COPIES + 1):
+        sets[k] = {f: labelled_windows(f, LIVE_POLL_HZ, seed=k) for f in folders}
+
+    def stack(kind):
+        X, y, grp, src = [], [], [], []
+        for i, (f, d) in enumerate(sets[kind].items()):
+            X.append(d[0]), y.append(d[1])
+            grp += [i * 1000 + int(e // 10) for e in d[2]]      # 10-second blocks, same for every copy
+            src += [f] * len(d[1])
+        return np.concatenate(X), np.concatenate(y), np.array(grp), np.array(src)
+
+    Xt, yt, gt, st = stack(0)                                   # test: polled copy 0
+    train_parts = [stack(k) for k in ["full"] + list(range(1, POLL_COPIES + 1))]
     from sklearn.model_selection import GroupKFold
-    p = np.zeros(len(y))
-    for train, test in GroupKFold(n_splits=5).split(X, y, groups):
-        train = train[y[train] >= 0]
-        p[test] = make_model().fit(X[train], y[train]).predict_proba(X[test])[:, 1]
-    lab = y >= 0
-    print(f"Windows: {lab.sum()} labelled ({int((y == 1).sum())} click). "
-          f"Window accuracy {((p[lab] >= 0.5) == y[lab]).mean():.3f}")
+    p = np.zeros(len(yt))
+    for _, test in GroupKFold(n_splits=5).split(Xt, yt, gt):
+        test_groups = set(gt[test])
+        Xs, ys = [], []
+        for X, y, g, _ in train_parts:
+            keep = np.array([gg not in test_groups for gg in g]) & (y >= 0)
+            Xs.append(X[keep]), ys.append(y[keep])
+        p[test] = make_model().fit(np.concatenate(Xs), np.concatenate(ys)).predict_proba(Xt[test])[:, 1]
+    lab = yt >= 0
+    print(f"Test windows (polled at {LIVE_POLL_HZ} Hz like live use): {lab.sum()} labelled "
+          f"({int((yt == 1).sum())} click). Window accuracy {((p[lab] >= 0.5) == yt[lab]).mean():.3f}")
     print("Event level (cross-validated, detector settings as in live use):")
     tot_g = tot_hit = tot_fp = 0
     tot_min = 0.0
     delays = []
-    for f, d in data.items():
-        m = src == f
+    for f, d in sets[0].items():
+        m = st == f
         det, clicks = Detector(), []
         for e, pi in zip(d[2], p[m]):
             if det.step(e, pi):
@@ -206,7 +251,10 @@ def evaluate(folders):
     if delays:
         print(f"  click fires {np.median(delays):+.2f} s (median) relative to the last rotation peak "
               "(negative: before the gesture has finished)")
-    return X[lab], y[lab]
+    Xs, ys = [], []
+    for X, y, _, _ in train_parts + [(Xt, yt, gt, st)]:
+        Xs.append(X[y >= 0]), ys.append(y[y >= 0])
+    return np.concatenate(Xs), np.concatenate(ys)
 
 
 def main():
