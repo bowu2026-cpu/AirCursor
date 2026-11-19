@@ -128,7 +128,10 @@ class LiveSource:
 
     def read(self):
         """Latest (ax, ay, az, is_new) or None if there is no data yet."""
-        self._fetch()
+        try:
+            self._fetch()
+        except (requests.RequestException, ValueError, KeyError):
+            pass                     # network hiccup: keep the last data, try again next loop
         if not self.A:
             return None
         new, self.fresh = self.fresh, False
@@ -136,7 +139,7 @@ class LiveSource:
 
     def recent(self):
         """Sensor history as arrays: (t_acc, acc, t_gyr, gyr)."""
-        A, G = np.array(self.A), np.array(self.G)
+        A, G = np.array(self.A).reshape(-1, 4), np.array(self.G).reshape(-1, 4)
         return A[:, 0], A[:, 1:], G[:, 0], G[:, 1:]
 
 
@@ -241,7 +244,7 @@ class Clicker:
         now = min(ta[-1], tg[-1])
         speed = float(np.linalg.norm(g[tg > now - 0.1], axis=1).max(initial=0.0))
         fired = False
-        if self.next_t is None:
+        if self.next_t is None or now < self.next_t - 5.0:
             self.next_t = now
         while now >= self.next_t:
             t0 = self.next_t - cm.WIN_S
@@ -297,9 +300,12 @@ def control(src, cal, dry, clicker, print_click):
         # stop-to-click: hold the cursor during fast rotation and while the click is decided
         fired, speed = False, 0.0
         if clicker:
-            fired, _, speed = clicker.update()
+            try:
+                fired, _, speed = clicker.update()
+            except Exception as e:                  # never let the classifier stop the cursor
+                print(f"\nclick detection error: {e}")
             if speed > HOLD_GYRO:
-                if now >= hold_until and mouse:      # hold starts: go back to the position before it
+                if now >= hold_until and mouse:      # hold starts: remember where the twist began
                     old = [p for t, p in history if t <= now - ANCHOR_BACK_S]
                     anchor = old[-1] if old else mouse.position
                 hold_until = now + HOLD_AFTER_S
@@ -316,23 +322,23 @@ def control(src, cal, dry, clicker, print_click):
         mx, my = int(carry_x), int(carry_y)
         carry_x -= mx
         carry_y -= my
+        if mouse and not holding and (mx or my):    # while holding, the cursor simply stays put
+            mouse.move(mx, my)
         if mouse:
-            if holding and anchor is not None:
-                mouse.position = anchor
-            elif mx or my:
-                mouse.move(mx, my)
             history.append((now, mouse.position))
             while history and history[0][0] < now - 1.0:
                 history.popleft()
         if fired:
             n_clicks += 1
             if mouse and not print_click:
+                if anchor is not None:               # click where the cursor was before the twist
+                    mouse.position = anchor
                 mouse.click(Button.left)
             print(f"\nCLICK {n_clicks}" + (" (not sent)" if print_click or not mouse else ""))
             hold_until = now + 0.3           # stay put a moment after clicking
         if not holding and now >= hold_until:
             anchor = None
-        state = "HOLD" if holding else "    "
+        state = "NO DATA" if now - last_new > STALE_S else ("HOLD" if holding else "    ")
         p = f" | click p {clicker.p:.2f}" if clicker else ""
         print(f"tilt x {dx_deg:+6.1f}  y {dy_deg:+6.1f} | speed x {vx:+5.0f} y {vy:+5.0f} {state}{p}   ", end="\r")
         time.sleep(max(0.0, 1 / POLL_HZ - (time.time() - now)))
