@@ -382,6 +382,11 @@ def control(src, cal, dry, clicker, print_click):
                 aim = twist_start_position(history, now)
                 if aim is not None:
                     mouse.position = aim
+                    # macOS applies the move a few ms later, and pynput clicks at the position it reads
+                    # back; clicking right away would hit where the twist had carried the cursor
+                    deadline = time.time() + 0.1
+                    while time.time() < deadline and math.dist(mouse.position, aim) > 2:
+                        time.sleep(0.005)
                 mouse.click(Button.left)
             print(f"\nCLICK {n_clicks}" + (" (not sent)" if print_click or not mouse else ""))
             still_until = now + AFTER_CLICK_S
