@@ -34,7 +34,8 @@ import click_model as cm
 
 # ---------------- settings (tune these) ----------------
 DEAD_ZONE_DEG = 4.0      # tilt smaller than this does not move the cursor
-MAX_SPEED = 1600.0       # pixels per second at full tilt (speed cap)
+MAX_SPEED_SCREENS = 0.83  # speed cap in screen widths per second (1600 px/s on a 1920 px wide screen),
+                          # so crossing the screen takes the same time on a laptop and a large monitor
 GAMMA = 1.4              # >1: small tilts move slowly for precision, large tilts move fast
 FULL_SPEED_AT = 0.6      # full speed at this fraction of the tilt shown during calibration
 SMOOTH = 0.25            # 0..1, weight of the newest sample (lower = smoother but laggier)
@@ -275,7 +276,23 @@ def axis_speed(dev, reach_pos, reach_neg):
         return 0.0
     full = max(DEAD_ZONE_DEG + 5.0, FULL_SPEED_AT * (reach_pos if dev > 0 else reach_neg))
     r = min((a - DEAD_ZONE_DEG) / (full - DEAD_ZONE_DEG), 1.0)
-    return math.copysign(r ** GAMMA * MAX_SPEED, dev)
+    return math.copysign(r ** GAMMA * MAX_SPEED_SCREENS * SCREEN_W, dev)
+
+
+def screen_width():
+    """Width of the main screen in the units the mouse moves in (falls back to 1920)."""
+    try:
+        import tkinter
+        root = tkinter.Tk()
+        root.withdraw()
+        w = root.winfo_screenwidth()
+        root.destroy()
+        return w if w > 0 else 1920
+    except Exception:
+        return 1920
+
+
+SCREEN_W = screen_width()
 
 
 def show_angles(src):
@@ -314,6 +331,7 @@ def control(src, cal, dry, clicker, print_click):
     last_new = last_loop = time.time()
     history = deque()                 # (wall time, cursor position, rotation speed), to place the click
     still_until, n_clicks, next_status = 0.0, 0, 0.0
+    print(f"Screen {SCREEN_W} px wide: top speed {MAX_SPEED_SCREENS * SCREEN_W:.0f} px/s.")
     print("Controlling the cursor. Return to neutral to stop it; twist twice quickly to click; Ctrl+C to quit.")
     while True:
         now = time.time()

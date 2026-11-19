@@ -1,6 +1,5 @@
 requests
 pynput
 numpy
-# the saved click_model.joblib was made with this version; other versions may fail to load it
-scikit-learn==1.8.0
+scikit-learn
 joblib
