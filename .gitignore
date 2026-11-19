@@ -1,0 +1,13 @@
+# not shared: TA messages, personal photos, old proposal drafts
+Notice/
+proposal/v1/
+proposal/v2/
+*.jpg
+*.png
+
+# phyphox zips (the extracted CSV folders are kept)
+project/pilot/*.zip
+
+__pycache__/
+*.pyc
+.DS_Store
