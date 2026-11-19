@@ -11,3 +11,6 @@ project/pilot/*.zip
 __pycache__/
 *.pyc
 .DS_Store
+
+# personal calibration
+project/calibration.json

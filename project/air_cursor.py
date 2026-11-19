@@ -3,47 +3,68 @@
 Input is phyphox remote access on a phone strapped to the wrist (stand-in until the watch works),
 or a recorded phyphox Accelerometer.csv (replay, also usable as the demo backup).
 
+Calibration is guided: hold still, then tilt right, left, up and down when asked. The program
+learns from this which way each direction moves the gravity vector, so it works for any phone
+placement without changing settings. The result is saved to calibration.json.
+
 Usage:
-  python air_cursor.py http://172.20.10.1             calibrate, then control the cursor
-  python air_cursor.py http://172.20.10.1 --show      only print tilt angles (to check axes)
-  python air_cursor.py --replay pilot/B_twist/Accelerometer.csv [--dry]
-Options: --no-range skips the tilt-range calibration; --dry prints speeds without moving the mouse.
-Stop with Ctrl+C.
+  python air_cursor.py http://10.0.0.213              calibrate, then control the cursor
+  python air_cursor.py http://10.0.0.213 --saved      reuse the last calibration
+  python air_cursor.py http://10.0.0.213 --show       only print tilt angles
+  python air_cursor.py --replay pilot/B_twist/Accelerometer.csv [--dry]   (uses the saved calibration)
+Option --dry prints speeds without moving the mouse. Stop with Ctrl+C.
 """
 import argparse
 import csv
+import json
 import math
+import os
 import time
 
 import requests
 
 # ---------------- settings (tune these) ----------------
 DEAD_ZONE_DEG = 5.0      # tilt smaller than this does not move the cursor
-DEFAULT_MAX_TILT = 30.0  # tilt that gives full speed, used when the range calibration is skipped
 MAX_SPEED = 1200.0       # pixels per second at full tilt (speed cap)
 GAMMA = 1.6              # >1: small tilts move slowly for precision, large tilts move fast
+FULL_SPEED_AT = 0.8      # full speed at this fraction of the tilt shown during calibration
 SMOOTH = 0.25            # 0..1, weight of the newest sample (lower = smoother but laggier)
-X_AXIS, Y_AXIS = "roll", "pitch"   # which tilt angle drives which screen direction
-INVERT_X, INVERT_Y = True, True    # flip a direction if the cursor goes the wrong way
-                                   # (True, True: phone top toward the fingers, screen facing out)
 POLL_HZ = 50
 STALE_S = 0.5            # stop the cursor if no new sample arrives for this long
 CAL_NEUTRAL_S = 3.0
-CAL_RANGE_S = 5.0
+CAL_HOLD_S = 2.5         # each direction: tilt and hold
+CAL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "calibration.json")
+
+
+# ---------------- small vector helpers ----------------
+def unit(v):
+    n = math.sqrt(sum(x * x for x in v)) or 1.0
+    return [x / n for x in v]
+
+
+def sub(a, b):
+    return [x - y for x, y in zip(a, b)]
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def mean_unit(vs):
+    return unit([sum(v[i] for v in vs) / len(vs) for i in range(3)])
+
+
+def proj_deg(g, g0, u):
+    """How far gravity has tilted from neutral along direction u, in degrees."""
+    return math.degrees(math.asin(max(-1.0, min(1.0, dot(sub(g, g0), u)))))
 
 
 def tilt_angles(ax, ay, az):
-    """Pitch and roll in degrees from the gravity direction in the accelerometer signal."""
-    pitch = math.degrees(math.atan2(-ax, math.hypot(ay, az)))
-    roll = math.degrees(math.atan2(ay, az))
-    return pitch, roll
+    """Pitch and roll in degrees (only for --show)."""
+    return math.degrees(math.atan2(-ax, math.hypot(ay, az))), math.degrees(math.atan2(ay, az))
 
 
-def angle_diff(a, b):
-    """a - b wrapped to [-180, 180), so roll does not jump at +-180 degrees."""
-    return (a - b + 180.0) % 360.0 - 180.0
-
-
+# ---------------- data sources ----------------
 class LiveSource:
     """Latest accelerometer sample from phyphox remote access."""
 
@@ -98,49 +119,63 @@ def wait_for_data(src):
         time.sleep(0.3)
 
 
-def collect_angles(src, seconds, msg):
+# ---------------- calibration ----------------
+def collect(src, seconds, msg):
+    """Gravity directions (unit vectors) over the last 60% of the window, after the user has settled."""
     print(msg)
-    samples, end = [], time.time() + seconds
+    samples, start = [], time.time()
+    end = start + seconds
     while time.time() < end:
         r = src.read()
-        if r:
-            samples.append(tilt_angles(*r[:3]))
-        print(f"   {end - time.time():4.1f} s left ", end="\r")
+        if r and time.time() > start + 0.4 * seconds:
+            samples.append(unit(r[:3]))
+        print(f"   {end - time.time():4.1f} s ", end="\r")
         time.sleep(1 / POLL_HZ)
     print()
-    return samples
+    return mean_unit(samples)
 
 
-def calibrate(src, do_range):
-    s = collect_angles(src, CAL_NEUTRAL_S,
-                       "Calibration 1/2: hold your wrist in a comfortable neutral pose and keep still.")
-    ref_p, ref_r = s[0]
-    neutral = {"pitch": ref_p + sum(angle_diff(p, ref_p) for p, _ in s) / len(s),
-               "roll": ref_r + sum(angle_diff(r, ref_r) for _, r in s) / len(s)}
-    # full-speed tilt for each direction separately (e.g. left and right reach usually differ)
-    max_tilt = {(axis, sign): DEFAULT_MAX_TILT for axis in ("pitch", "roll") for sign in (1, -1)}
-    if do_range:
-        s = collect_angles(src, CAL_RANGE_S,
-                           "Calibration 2/2: twist your forearm left and right, then point your hand up and down "
-                           "by tilting the whole forearm at the elbow, as far as is comfortable.")
-        for i, axis in enumerate(("pitch", "roll")):
-            devs = [angle_diff(a[i], neutral[axis]) for a in s]
-            for sign in (1, -1):
-                reach = max([sign * d for d in devs] + [0.0])
-                max_tilt[(axis, sign)] = max(DEAD_ZONE_DEG + 5.0, 0.8 * reach)   # 80% of the comfortable reach
-    print("Neutral pitch %.1f, roll %.1f" % (neutral["pitch"], neutral["roll"]))
-    print("Full speed at pitch +%.0f / -%.0f, roll +%.0f / -%.0f degrees"
-          % (max_tilt[("pitch", 1)], max_tilt[("pitch", -1)], max_tilt[("roll", 1)], max_tilt[("roll", -1)]))
-    return neutral, max_tilt
+def calibrate(src):
+    input("\nCalibration. Strap the phone on as during use, then press Enter to start.")
+    g0 = collect(src, CAL_NEUTRAL_S, "1/5  Hold your arm in a comfortable neutral pose and keep still.")
+    gr = collect(src, CAL_HOLD_S, "2/5  Tilt RIGHT (twist the forearm) as far as is comfortable, and hold.")
+    gl = collect(src, CAL_HOLD_S, "3/5  Tilt LEFT as far as is comfortable, and hold.")
+    gu = collect(src, CAL_HOLD_S, "4/5  Point UP (tilt the whole forearm at the elbow), and hold.")
+    gd = collect(src, CAL_HOLD_S, "5/5  Point DOWN, and hold.")
+
+    ux = unit(sub(gr, gl))                        # screen right
+    uy = unit(sub(gd, gu))                        # screen down
+    uy = unit(sub(uy, [dot(uy, ux) * x for x in ux]))   # keep the two directions independent
+    cal = {"g0": g0, "ux": ux, "uy": uy,
+           "right": proj_deg(gr, g0, ux), "left": -proj_deg(gl, g0, ux),
+           "down": proj_deg(gd, g0, uy), "up": -proj_deg(gu, g0, uy)}
+    print("Tilt reached: right %.0f, left %.0f, up %.0f, down %.0f degrees"
+          % (cal["right"], cal["left"], cal["up"], cal["down"]))
+    weak = [k for k in ("right", "left", "up", "down") if cal[k] < DEAD_ZONE_DEG + 5]
+    if weak:
+        print("Warning: hardly any tilt for " + ", ".join(weak) + ". Run again and tilt further.")
+    with open(CAL_FILE, "w") as f:
+        json.dump(cal, f, indent=1)
+    return cal
 
 
-def axis_speed(dev, max_tilt, axis):
-    """Signed speed in px/s: dead zone, then a power curve up to the speed cap."""
+def load_calibration():
+    with open(CAL_FILE) as f:
+        cal = json.load(f)
+    print("Using saved calibration: right %.0f, left %.0f, up %.0f, down %.0f degrees"
+          % (cal["right"], cal["left"], cal["up"], cal["down"]))
+    return cal
+
+
+# ---------------- control ----------------
+def axis_speed(dev, reach_pos, reach_neg):
+    """Signed speed in px/s: dead zone, then a power curve up to the speed cap.
+    Full speed at FULL_SPEED_AT of the tilt reached in that direction during calibration."""
     a = abs(dev)
     if a < DEAD_ZONE_DEG:
         return 0.0
-    full = max_tilt[(axis, 1 if dev > 0 else -1)]
-    r = min((a - DEAD_ZONE_DEG) / max(full - DEAD_ZONE_DEG, 1e-6), 1.0)
+    full = max(DEAD_ZONE_DEG + 5.0, FULL_SPEED_AT * (reach_pos if dev > 0 else reach_neg))
+    r = min((a - DEAD_ZONE_DEG) / (full - DEAD_ZONE_DEG), 1.0)
     return math.copysign(r ** GAMMA * MAX_SPEED, dev)
 
 
@@ -153,12 +188,12 @@ def show_angles(src):
         time.sleep(1 / POLL_HZ)
 
 
-def control(src, neutral, max_tilt, dry):
+def control(src, cal, dry):
     mouse = None
     if not dry:
         from pynput.mouse import Controller
         mouse = Controller()
-    sm = None
+    g = None
     carry_x = carry_y = 0.0
     last_new = last_loop = time.time()
     print("Controlling the cursor. Return to neutral to stop it; Ctrl+C to quit.")
@@ -168,20 +203,14 @@ def control(src, neutral, max_tilt, dry):
         r = src.read()
         if r and r[3]:
             last_new = now
-            ang = dict(zip(("pitch", "roll"), tilt_angles(*r[:3])))
-            if sm is None:
-                sm = ang
-            else:
-                sm = {k: sm[k] + SMOOTH * angle_diff(ang[k], sm[k]) for k in sm}
-        dx_deg = dy_deg = 0.0
-        if sm is None or now - last_new > STALE_S:
-            vx = vy = 0.0            # no fresh data: do not let the cursor drift
-        else:
-            dx_deg = angle_diff(sm[X_AXIS], neutral[X_AXIS])
-            dy_deg = angle_diff(sm[Y_AXIS], neutral[Y_AXIS])
-            vx = axis_speed(dx_deg, max_tilt, X_AXIS)
-            vy = axis_speed(dy_deg, max_tilt, Y_AXIS)
-            vx, vy = (-vx if INVERT_X else vx), (-vy if INVERT_Y else vy)
+            new = unit(r[:3])
+            g = new if g is None else unit([a + SMOOTH * (b - a) for a, b in zip(g, new)])
+        dx_deg = dy_deg = vx = vy = 0.0
+        if g is not None and now - last_new <= STALE_S:     # no fresh data: do not let the cursor drift
+            dx_deg = proj_deg(g, cal["g0"], cal["ux"])
+            dy_deg = proj_deg(g, cal["g0"], cal["uy"])
+            vx = axis_speed(dx_deg, cal["right"], cal["left"])
+            vy = axis_speed(dy_deg, cal["down"], cal["up"])
         carry_x += vx * dt
         carry_y += vy * dt
         mx, my = int(carry_x), int(carry_y)
@@ -195,10 +224,10 @@ def control(src, neutral, max_tilt, dry):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("url", nargs="?", default="http://172.20.10.1")
+    ap.add_argument("url", nargs="?", default="http://10.0.0.213")
     ap.add_argument("--replay", help="phyphox Accelerometer.csv to play back instead of live data")
+    ap.add_argument("--saved", action="store_true", help="reuse the last calibration")
     ap.add_argument("--show", action="store_true", help="only print tilt angles")
-    ap.add_argument("--no-range", action="store_true", help="skip the tilt-range calibration")
     ap.add_argument("--dry", action="store_true", help="do not move the mouse")
     args = ap.parse_args()
 
@@ -207,8 +236,13 @@ def main():
         wait_for_data(src)
         if args.show:
             show_angles(src)
-        neutral, max_tilt = calibrate(src, not args.no_range and not args.replay)
-        control(src, neutral, max_tilt, args.dry)
+        if args.saved or args.replay:
+            if not os.path.exists(CAL_FILE):
+                raise SystemExit("No saved calibration yet. Run once with live data first.")
+            cal = load_calibration()
+        else:
+            cal = calibrate(src)
+        control(src, cal, args.dry)
     except KeyboardInterrupt:
         print("\nStopped.")
 
