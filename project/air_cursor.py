@@ -23,6 +23,7 @@ import csv
 import json
 import math
 import os
+import threading
 import time
 from collections import deque
 
@@ -37,7 +38,9 @@ MAX_SPEED = 1600.0       # pixels per second at full tilt (speed cap)
 GAMMA = 1.4              # >1: small tilts move slowly for precision, large tilts move fast
 FULL_SPEED_AT = 0.6      # full speed at this fraction of the tilt shown during calibration
 SMOOTH = 0.25            # 0..1, weight of the newest sample (lower = smoother but laggier)
-POLL_HZ = 50             # control loop rate; each loop asks phyphox for its latest values
+POLL_HZ = 100            # control loop rate (cursor updates per second)
+FETCH_HZ = 50            # requests per second to phyphox for its latest values (background thread)
+SPEED_TAU_S = 0.08       # cursor speed eases toward the new value over about this long (smooth motion)
 STALE_S = 0.5            # stop the cursor if no new sample arrives for this long
 CAL_NEUTRAL_S = 3.0
 CAL_HOLD_S = 2.5         # each direction: tilt and hold
@@ -94,35 +97,44 @@ class LiveSource:
         self.keys = [find(k) for k in ("accx", "accy", "accz", "acc_time", "gyrox", "gyroy", "gyroz", "gyro_time")]
         self.s.get(self.url + "/control?cmd=start", timeout=5)   # same as pressing the play button
         self.A, self.G = deque(), deque()     # (t, x, y, z)
-        self.retry_at = 0.0
+        self.lock = threading.Lock()
+        self.new_a = False
+        # fetching runs in the background, so a slow reply from the phone never stalls the cursor
+        threading.Thread(target=self._fetch_loop, daemon=True).start()
 
-    def read(self):
-        """Returns (ax, ay, az, is_new) or None if there is no data yet."""
-        if time.time() >= self.retry_at:
+    def _fetch_loop(self):
+        while True:
+            start = time.time()
             try:
                 d = self.s.get(self.url + "/get?" + "&".join(self.keys), timeout=(0.5, 1.0)).json()["buffer"]
                 v = [d[k]["buffer"][-1] if d[k]["buffer"] else None for k in self.keys]
             except (requests.RequestException, ValueError, KeyError):
-                self.retry_at = time.time() + 0.3    # network hiccup: keep the last data, retry shortly
-                v = [None]
-            new_a = False
+                time.sleep(0.3)                      # network hiccup: keep the last data, retry shortly
+                continue
             if None not in v:
-                for buf, row in ((self.A, v[3:4] + v[0:3]), (self.G, v[7:8] + v[4:7])):
-                    if buf and row[0] < buf[-1][0]:  # recording was cleared: start over
-                        buf.clear()
-                    if not buf or row[0] > buf[-1][0]:
-                        buf.append(tuple(row))
-                        new_a |= buf is self.A
-                    while buf and buf[-1][0] - buf[0][0] > BUFFER_S:
-                        buf.popleft()
+                with self.lock:
+                    for buf, row in ((self.A, v[3:4] + v[0:3]), (self.G, v[7:8] + v[4:7])):
+                        if buf and row[0] < buf[-1][0]:  # recording was cleared: start over
+                            buf.clear()
+                        if not buf or row[0] > buf[-1][0]:
+                            buf.append(tuple(row))
+                            self.new_a |= buf is self.A
+                        while buf and buf[-1][0] - buf[0][0] > BUFFER_S:
+                            buf.popleft()
+            time.sleep(max(0.0, 1 / FETCH_HZ - (time.time() - start)))   # at most FETCH_HZ requests/s
+
+    def read(self):
+        """Returns (ax, ay, az, is_new) or None if there is no data yet. Never waits for the network."""
+        with self.lock:
             if not self.A:
                 return None
-            return (*self.A[-1][1:], new_a)
-        return (*self.A[-1][1:], False) if self.A else None
+            new, self.new_a = self.new_a, False
+            return (*self.A[-1][1:], new)
 
     def recent(self):
         """Sensor history as arrays: (t_acc, acc, t_gyr, gyr)."""
-        A, G = np.array(self.A).reshape(-1, 4), np.array(self.G).reshape(-1, 4)
+        with self.lock:
+            A, G = np.array(self.A).reshape(-1, 4), np.array(self.G).reshape(-1, 4)
         return A[:, 0], A[:, 1:], G[:, 0], G[:, 1:]
 
 
@@ -298,7 +310,7 @@ def control(src, cal, dry, clicker, print_click):
         from pynput.mouse import Button, Controller
         mouse = Controller()
     g = None
-    carry_x = carry_y = 0.0
+    carry_x = carry_y = cur_vx = cur_vy = 0.0
     last_new = last_loop = time.time()
     history = deque()                 # (wall time, cursor position, rotation speed), to place the click
     still_until, n_clicks, next_status = 0.0, 0, 0.0
@@ -319,8 +331,17 @@ def control(src, cal, dry, clicker, print_click):
             vy = axis_speed(dy_deg, cal["down"], cal["up"])
         if now < still_until:                                 # just clicked: let the twist finish
             vx = vy = 0.0
-        carry_x += vx * dt
-        carry_y += vy * dt
+        # ease the actual speed toward the target: new samples arrive ~36 times a second, and jumping
+        # straight to each new speed makes the motion look stepped
+        k = 1.0 - math.exp(-dt / SPEED_TAU_S)
+        cur_vx += k * (vx - cur_vx)
+        cur_vy += k * (vy - cur_vy)
+        if vx == 0.0 and abs(cur_vx) < 20:                  # settle fully at rest
+            cur_vx = 0.0
+        if vy == 0.0 and abs(cur_vy) < 20:
+            cur_vy = 0.0
+        carry_x += cur_vx * dt
+        carry_y += cur_vy * dt
         mx, my = int(carry_x), int(carry_y)
         carry_x -= mx
         carry_y -= my

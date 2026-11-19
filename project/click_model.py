@@ -30,6 +30,7 @@ STEP_S = 0.1          # window step (training and live)
 SKIP_START_S = 3.0    # ignore the start of each recording (sync shakes, getting ready)
 PEAK_RAD_S = 2.0      # gyro magnitude that counts as a fast rotation peak
 CLUSTER_GAP_S = 1.8   # peaks closer than this belong to the same gesture
+MAX_GESTURE_S = 2.2   # first to last peak of one gesture is at most this long
 CORE_MARGIN_S = 0.15  # a click window must contain both peaks with this margin
 PAD_S = 0.5           # non-click windows stay this far away from the peaks
 # live detector
@@ -98,7 +99,15 @@ def find_gestures(t, G):
             clusters[-1].append(p)
         else:
             clusters.append([p])
-    return [(c[0], c[-1]) for c in clusters if len(c) >= 2]     # first and last peak time
+    out = []
+    while clusters:                  # a cluster longer than one gesture is two attempts close together:
+        c = clusters.pop(0)          # split it at its largest gap
+        if c[-1] - c[0] > MAX_GESTURE_S and len(c) >= 4:
+            k = int(np.argmax(np.diff(c))) + 1
+            clusters[:0] = [c[:k], c[k:]]
+        elif len(c) >= 2 and c[-1] - c[0] <= MAX_GESTURE_S:
+            out.append((c[0], c[-1]))                           # first and last peak time
+    return out
 
 
 # ---------------- features ----------------
