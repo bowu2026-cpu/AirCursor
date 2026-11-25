@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirCursor Study</title>
+<!--
+New-user evaluation (proposal: 20 target selections with varied sizes and directions, then one
+minute of steering without clicking). Run air_cursor_mac.py / air_cursor_windows.py as usual and
+open this page full screen. The experimenter uses the keyboard; the participant uses only the wrist.
+
+Flow: participant ID -> practice (Enter ends it) -> 20 trials -> no-click minute -> CSV download.
+Each trial starts when the cursor rests in the centre circle; the target then appears in one of
+8 directions. A trial ends on a click inside the target (hit) or after the timeout. Clicks outside
+the target count as misclicks and the participant keeps trying.
+
+URL options for testing: study.html?trials=3&timeout=10&noclick=10
+Analyse the downloaded CSVs with: python analyze_study.py <folder>
+-->
+<style>
+  :root { --bg: #f6f4fb; --fg: #2a2140; --accent: #4f2a84; --hit: #2e8b57; --miss: #c0392b; --muted: #8a82a0; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+               font-family: -apple-system, Segoe UI, Arial, sans-serif; overflow: hidden; user-select: none; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; padding: 14px 24px; display: flex; gap: 32px;
+         font-size: 22px; align-items: baseline; pointer-events: none; }
+  #bar b { font-size: 30px; color: var(--accent); }
+  #msg { position: fixed; bottom: 18px; width: 100%; text-align: center; font-size: 18px; opacity: .65;
+         pointer-events: none; }
+  #card { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #card > div { background: #fff; border-radius: 12px; padding: 28px 36px; max-width: 600px;
+                box-shadow: 0 4px 24px rgba(0,0,0,.08); font-size: 17px; line-height: 1.5; user-select: text; }
+  #card h1 { margin: 0 0 12px; font-size: 26px; color: var(--accent); }
+  #card input { font-size: 18px; padding: 6px 10px; width: 140px; }
+  #card button { font-size: 17px; padding: 8px 16px; margin: 12px 8px 0 0; cursor: pointer; }
+  #card kbd { background: #eee; border-radius: 4px; padding: 1px 6px; font-family: inherit; }
+  #card table { border-collapse: collapse; margin-top: 8px; }
+  #card td { padding: 2px 14px 2px 0; }
+  .hidden { display: none !important; }
+  .target, .home, .dot { position: absolute; border-radius: 50%; box-sizing: border-box; }
+  .target { background: var(--accent); box-shadow: 0 0 0 6px rgba(79,42,132,.18); }
+  .home { border: 4px dashed var(--muted); }
+  .home.on { border: 4px solid var(--hit); background: rgba(46,139,87,.12); }
+  .dot { background: var(--hit); opacity: .85; }
+  .flash { position: absolute; border-radius: 50%; pointer-events: none; animation: f .5s forwards; }
+  @keyframes f { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(1.8); } }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage"></div>
+<div id="msg"></div>
+<div id="card"><div id="cardBody"></div></div>
+<script>
+const CFG = {
+  trials: 20,
+  sizes: [140, 120, 100],                       // target diameters in px (as in demo_targets.html)
+  dirs: [0, 45, 90, 135, 180, 225, 270, 315],   // direction from the centre (0 = right, 90 = up)
+  distFrac: 0.35,                               // centre-to-target distance / smaller window side
+  timeoutS: 20,                                 // a trial without a hit ends after this long
+  homeD: 110,                                   // centre circle diameter
+  dwellS: 0.6,                                  // rest in the centre this long to start a trial
+  noclickS: 60,                                 // steering without clicking
+  dotD: 46,
+};
+const params = new URLSearchParams(location.search);
+for (const [p, key] of [['trials', 'trials'], ['timeout', 'timeoutS'], ['noclick', 'noclickS']]) {
+  if (params.has(p) && +params.get(p) > 0) CFG[key] = +params.get(p);
+}
+
+const COLS = ['participant', 'session', 'screen_w', 'screen_h', 'phase', 'trial', 'size_px', 'direction_deg',
+  'distance_px', 'outcome', 'time_s', 'first_click_s', 'clicks', 'misclicks', 'pre_clicks', 'hits',
+  'duration_s', 'track_err_px', 'click_times_s'];
+
+const $ = id => document.getElementById(id);
+const now = () => performance.now();
+let state = 'setup';        // setup, practice, home, trial, noclick_ready, noclick, done
+let pid = '', session = '', rows = [], plan = [], ti = 0, sessionT0 = 0;
+let mouse = { x: -1, y: -1 };
+let cur = null, el = null, homeSince = null, preClicks = 0;
+
+// ---------- helpers ----------
+function makeRng(str) {                 // seeded by participant ID, so each ID gets a fixed trial order
+  let a = 0;
+  for (const c of str) a = Math.imul(a ^ c.charCodeAt(0), 2654435761) >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function makePlan() {                   // sizes and directions as balanced as 20 trials allow
+  const r = makeRng(pid), p = [];
+  for (let i = 0; i < CFG.trials; i++) p.push({ size: CFG.sizes[i % CFG.sizes.length], dir: CFG.dirs[i % CFG.dirs.length] });
+  for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+  return p;
+}
+const center = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
+const r2 = v => Math.round(v * 100) / 100;
+function stamp() {
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
+}
+function place(c, x, y, d) {
+  Object.assign(c.style, { left: (x - d / 2) + 'px', top: (y - d / 2) + 'px', width: d + 'px', height: d + 'px' });
+}
+function circle(cls, x, y, d) {
+  const c = document.createElement('div');
+  c.className = cls;
+  place(c, x, y, d);
+  $('stage').appendChild(c);
+  return c;
+}
+function clearStage() { $('stage').innerHTML = ''; el = null; }
+function flash(x, y, d, color) {
+  const f = document.createElement('div');
+  f.className = 'flash';
+  place(f, x, y, d);
+  f.style.background = color;
+  document.body.appendChild(f);
+  setTimeout(() => f.remove(), 500);
+}
+function bar(html) { $('bar').innerHTML = html; }
+function msg(text) { $('msg').textContent = text; }
+function showCard(html) { $('cardBody').innerHTML = html; $('card').classList.remove('hidden'); }
+function hideCard() { $('card').classList.add('hidden'); }
+
+function addRow(o) {
+  rows.push(Object.assign({ participant: pid, session, screen_w: innerWidth, screen_h: innerHeight }, o));
+  try { localStorage.setItem(`aircursor_${pid}_${session}`, csv()); } catch (e) { /* backup only */ }
+}
+function csv() {
+  return [COLS.join(',')].concat(rows.map(r => COLS.map(c => r[c] ?? '').join(','))).join('\n') + '\n';
+}
+function download() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' }));
+  a.download = `aircursor_${pid}_${session}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+// ---------- phases ----------
+function toSetup() {
+  state = 'setup';
+  clearStage(); bar(''); msg('');
+  showCard(`<h1>AirCursor study</h1>
+    <p>Start <code>air_cursor</code> first, then make this window full screen.</p>
+    <label>Participant ID <input id="pid" placeholder="P01" autofocus></label>
+    <p>${CFG.trials} trials, timeout ${CFG.timeoutS} s, no-click phase ${CFG.noclickS} s.</p>
+    <button id="bPractice">Practice (Enter)</button><button id="bTest">Skip practice</button>
+    <p style="opacity:.7">During the session: <kbd>Enter</kbd> ends practice, <kbd>Esc</kbd> stops early (data so far is kept).</p>`);
+  $('pid').focus();
+  $('bPractice').onclick = () => begin(false);
+  $('bTest').onclick = () => begin(true);
+}
+function begin(skipPractice) {
+  if (state !== 'setup') return;      // Enter on a focused button would start twice
+  pid = $('pid').value.trim().replace(/[^A-Za-z0-9_-]/g, '');
+  if (!pid) { $('pid').focus(); return; }
+  session = stamp();
+  rows = [];
+  sessionT0 = now();
+  hideCard();
+  if (skipPractice) startTest(); else startPractice();
+}
+
+function startPractice() {
+  state = 'practice';
+  cur = { hits: 0, misses: 0, clicks: 0, t0: now() };
+  nextPracticeTarget();
+  msg('Practice: tilt to move, twist twice to click. Experimenter: press Enter to start the test.');
+}
+function nextPracticeTarget() {
+  clearStage();
+  const d = CFG.sizes[Math.floor(Math.random() * CFG.sizes.length)], m = 90 + d / 2;
+  cur.x = m + Math.random() * (innerWidth - 2 * m);
+  cur.y = m + Math.random() * (innerHeight - 2 * m);
+  cur.size = d;
+  el = circle('target', cur.x, cur.y, d);
+  bar(`<span>Practice</span><span>Hits <b>${cur.hits}</b></span><span>Misses <b>${cur.misses}</b></span>`);
+}
+
+function startTest() {
+  if (state === 'practice') {
+    addRow({ phase: 'practice', hits: cur.hits, clicks: cur.clicks, misclicks: cur.misses,
+             duration_s: r2((now() - cur.t0) / 1000) });
+  }
+  plan = makePlan();
+  ti = 0;
+  toHome();
+}
+function toHome() {
+  state = 'home';
+  clearStage();
+  const c = center();
+  el = circle('home', c.x, c.y, CFG.homeD);
+  homeSince = null;
+  preClicks = 0;
+  bar(`<span>Trial <b>${ti + 1}</b> / ${plan.length}</span>`);
+  msg('Move the cursor into the circle and hold still.');
+}
+function startTrial() {
+  state = 'trial';
+  clearStage();
+  const p = plan[ti], c = center(), D = CFG.distFrac * Math.min(innerWidth, innerHeight);
+  const a = p.dir * Math.PI / 180;
+  cur = { size: p.size, dir: p.dir, dist: D, x: c.x + D * Math.cos(a), y: c.y - D * Math.sin(a),
+          t0: now(), clicks: 0, misclicks: 0, first: null, pre: preClicks };
+  el = circle('target', cur.x, cur.y, cur.size);
+  msg('Move onto the target and twist twice to click.');
+}
+function endTrial(outcome, t) {
+  addRow({ phase: 'trial', trial: ti + 1, size_px: cur.size, direction_deg: cur.dir, distance_px: Math.round(cur.dist),
+           outcome, time_s: r2((t - cur.t0) / 1000), first_click_s: cur.first === null ? '' : r2(cur.first),
+           clicks: cur.clicks, misclicks: cur.misclicks, pre_clicks: cur.pre });
+  ti++;
+  if (ti < plan.length) toHome(); else toNoclickReady();
+}
+function toNoclickReady() {
+  state = 'noclick_ready';
+  clearStage(); bar(''); msg('');
+  showCard(`<h1>Last part: ${CFG.noclickS} s without clicking</h1>
+    <p>A green dot will move around the screen. Follow it with the cursor. <b>Do not click.</b></p>
+    <p>Experimenter: press <kbd>Enter</kbd> to begin.</p>`);
+}
+function startNoclick() {
+  state = 'noclick';
+  hideCard();
+  cur = { t0: now(), clicks: [], errSum: 0, errN: 0 };
+  const c = center();
+  el = circle('dot', c.x, c.y, CFG.dotD);
+  msg('Follow the green dot. Do not click.');
+}
+function dotPos(s) {            // slow Lissajous path that starts in the centre
+  const c = center();
+  return { x: c.x + 0.32 * innerWidth * Math.sin(2 * Math.PI * s / 14),
+           y: c.y + 0.28 * innerHeight * Math.sin(2 * Math.PI * s / 9) };
+}
+function finish(aborted) {      // writes the row of the phase that is still running
+  if (state === 'practice') {
+    addRow({ phase: 'practice', hits: cur.hits, clicks: cur.clicks, misclicks: cur.misses,
+             duration_s: r2((now() - cur.t0) / 1000) });
+  } else if (state === 'noclick') {
+    addRow({ phase: 'noclick', duration_s: r2((now() - cur.t0) / 1000), clicks: cur.clicks.length,
+             track_err_px: cur.errN ? Math.round(cur.errSum / cur.errN) : '',
+             click_times_s: cur.clicks.map(r2).join(';') });
+  }
+  addRow({ phase: 'end', outcome: aborted ? 'aborted' : 'complete', duration_s: r2((now() - sessionT0) / 1000) });
+  state = 'done';
+  clearStage(); bar(''); msg('');
+  const tr = rows.filter(r => r.phase === 'trial'), hit = tr.filter(r => r.outcome === 'hit');
+  const times = hit.map(r => r.time_s).sort((a, b) => a - b);
+  const n = times.length, med = !n ? '-' : r2(n % 2 ? times[(n - 1) / 2] : (times[n / 2 - 1] + times[n / 2]) / 2);
+  const nc = rows.find(r => r.phase === 'noclick');
+  showCard(`<h1>${aborted ? 'Stopped early' : 'Done'}, thank you!</h1>
+    <table>
+      <tr><td>Participant</td><td>${pid}</td></tr>
+      <tr><td>Hits</td><td>${hit.length} / ${tr.length}</td></tr>
+      <tr><td>Timeouts</td><td>${tr.filter(r => r.outcome === 'timeout').length}</td></tr>
+      <tr><td>Misclicks</td><td>${tr.reduce((s, r) => s + r.misclicks, 0)}</td></tr>
+      <tr><td>Median time (hits)</td><td>${med} s</td></tr>
+      <tr><td>No-click phase</td><td>${nc ? `${nc.clicks} clicks in ${nc.duration_s} s` : '-'}</td></tr>
+    </table>
+    <p>The CSV <code>aircursor_${pid}_${session}.csv</code> was downloaded. Move it into <code>project/study_data/</code>.</p>
+    <button id="bDl">Download again (D)</button><button id="bNew">Next participant</button>`);
+  $('bDl').onclick = download;
+  $('bNew').onclick = toSetup;
+  download();
+}
+
+// ---------- input ----------
+document.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+document.addEventListener('mousedown', e => {
+  const x = e.clientX, y = e.clientY, t = now();
+  if (state === 'practice') {
+    cur.clicks++;
+    if (Math.hypot(x - cur.x, y - cur.y) <= cur.size / 2) {
+      cur.hits++;
+      flash(cur.x, cur.y, cur.size, 'var(--hit)');
+      nextPracticeTarget();
+    } else {
+      cur.misses++;
+      flash(x, y, 40, 'var(--miss)');
+      bar(`<span>Practice</span><span>Hits <b>${cur.hits}</b></span><span>Misses <b>${cur.misses}</b></span>`);
+    }
+  } else if (state === 'home') {
+    preClicks++;
+    flash(x, y, 40, 'var(--miss)');
+  } else if (state === 'trial') {
+    cur.clicks++;
+    if (cur.first === null) cur.first = (t - cur.t0) / 1000;
+    if (Math.hypot(x - cur.x, y - cur.y) <= cur.size / 2) {
+      flash(cur.x, cur.y, cur.size, 'var(--hit)');
+      endTrial('hit', t);
+    } else {
+      cur.misclicks++;
+      flash(x, y, 40, 'var(--miss)');
+    }
+  } else if (state === 'noclick') {
+    cur.clicks.push((t - cur.t0) / 1000);
+    flash(x, y, 40, 'var(--miss)');
+  }
+});
+document.addEventListener('keydown', e => {
+  if (state === 'setup' && e.key === 'Enter') begin(false);
+  else if (state === 'practice' && e.key === 'Enter') startTest();
+  else if (state === 'noclick_ready' && e.key === 'Enter') startNoclick();
+  else if (state === 'done' && (e.key === 'd' || e.key === 'D')) download();
+  else if (e.key === 'Escape' && state !== 'setup' && state !== 'done') {
+    if (confirm('Stop the session? The data so far is kept.')) finish(true);
+  }
+});
+
+function tick() {
+  const t = now();
+  if (state === 'home') {
+    const c = center(), inside = Math.hypot(mouse.x - c.x, mouse.y - c.y) <= CFG.homeD / 2;
+    el.classList.toggle('on', inside);
+    if (!inside) homeSince = null;
+    else if (homeSince === null) homeSince = t;
+    else if (t - homeSince >= CFG.dwellS * 1000) startTrial();
+  } else if (state === 'trial') {
+    if (t - cur.t0 >= CFG.timeoutS * 1000) endTrial('timeout', t);
+  } else if (state === 'noclick') {
+    const s = (t - cur.t0) / 1000, p = dotPos(s);
+    place(el, p.x, p.y, CFG.dotD);
+    if (mouse.x >= 0) { cur.errSum += Math.hypot(mouse.x - p.x, mouse.y - p.y); cur.errN++; }
+    bar(`<span>No-click phase</span><span><b>${Math.max(0, Math.ceil(CFG.noclickS - s))}</b> s left</span>`);
+    if (s >= CFG.noclickS) finish(false);
+  }
+  requestAnimationFrame(tick);
+}
+toSetup();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

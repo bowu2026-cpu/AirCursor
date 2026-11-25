@@ -107,6 +107,16 @@ Until the watch app works, a phone running phyphox stands in for the watch.
    - `--dry` computes speeds without moving the mouse
    - `--print-click` shows detected clicks without clicking; `--no-click` turns clicking off
 
+## User study
+
+1. Start `air_cursor_mac.py` / `air_cursor_windows.py` as above and calibrate for the participant.
+2. Open `project/study.html` in a browser and make it full screen. Enter an anonymous ID (`P01`, `P02`, ...), not a name.
+3. Practice until the participant is comfortable, then the experimenter presses **Enter**. 20 trials follow: rest the cursor in the centre circle, a target appears in one of 8 directions (100/120/140 px), click it; a trial times out after 20 s. Then 60 s of following a moving dot without clicking.
+4. The page downloads `aircursor_<ID>_<time>.csv`. Move it into `project/study_data/`. **Esc** stops a session early and still saves what was recorded.
+5. `python project/analyze_study.py` prints Markdown tables (per participant, by target size, by direction, overall); `--out summary.csv` also saves the per-participant numbers.
+
+For a quick test of the page: `study.html?trials=3&timeout=10&noclick=10`.
+
 ## Click data
 
 Record with phyphox, then save with `python project/save_recording.py <name>`:
