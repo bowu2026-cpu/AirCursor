@@ -253,7 +253,7 @@ function finish(aborted) {      // writes the row of the phase that is still run
   clearStage(); bar(''); msg('');
   const tr = rows.filter(r => r.phase === 'trial'), hit = tr.filter(r => r.outcome === 'hit');
   const times = hit.map(r => r.time_s).sort((a, b) => a - b);
-  const med = times.length ? times[Math.floor((times.length - 1) / 2)] : '-';
+  const n = times.length, med = !n ? '-' : r2(n % 2 ? times[(n - 1) / 2] : (times[n / 2 - 1] + times[n / 2]) / 2);
   const nc = rows.find(r => r.phase === 'noclick');
   showCard(`<h1>${aborted ? 'Stopped early' : 'Done'}, thank you!</h1>
     <table>
