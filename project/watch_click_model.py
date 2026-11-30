@@ -205,7 +205,7 @@ def pair_history(signals, t):
     return history
 
 
-def replay_pairs(signals, phase):
+def replay_pairs(signals, phase, strong_level):
     """Recreate what a live detector can see without access to future samples."""
     first = max(signal[0, 0] for signal in signals)
     stop = min(signal[-1, 0] for signal in signals)
@@ -215,7 +215,7 @@ def replay_pairs(signals, phase):
         if history is None:
             continue
         fresh_frames += 1
-        pair = auto.latest_pair(history, MAX_SAMPLE_GAP_S, t, with_context=True)
+        pair = auto.latest_pair(history, MAX_SAMPLE_GAP_S, t, strong_level=strong_level, with_context=True)
         if pair is not None:
             observed.append((t, pair))
     return observed, fresh_frames * cm.STEP_S
@@ -296,13 +296,17 @@ def evaluate_pairs(recordings):
 def train_automatic(folders):
     recordings = []
     labels = {}
+    loaded = {}
     for name, folder in folders.items():
+        if name.lower().startswith(("click_", *BACKGROUND_PREFIXES)):
+            loaded[name] = [read_watch_csv(folder, channel) for channel in ("acceleration", "gyroscope", "gravity")]
+    strong_level = auto.training_strong_level(
+        [signals for name, signals in loaded.items() if name.lower().startswith("click_")], MAX_SAMPLE_GAP_S)
+    print(f"Pulse strength threshold from the training click recordings: {strong_level:.3f}")
+    for name, signals in loaded.items():
         click = name.lower().startswith("click_")
-        if not click and not name.lower().startswith(BACKGROUND_PREFIXES):
-            continue
-        signals = [read_watch_csv(folder, channel) for channel in ("acceleration", "gyroscope", "gravity")]
-        spans = auto.find_fist_intervals(*signals, MAX_SAMPLE_GAP_S) if click else []
-        replays = [replay_pairs(signals, phase) for phase in PAIR_REPLAY_PHASES]
+        spans = auto.find_fist_intervals(*signals, MAX_SAMPLE_GAP_S, strong_level) if click else []
+        replays = [replay_pairs(signals, phase, strong_level) for phase in PAIR_REPLAY_PHASES]
         examples = pair_examples(signals, click, spans, replays)
         recordings.append(PairRecording(default_group(name), click, spans, replays, examples))
         if click:
@@ -310,7 +314,8 @@ def train_automatic(folders):
             print(f"{name}: {len(spans)} automatic fist-release candidates, {len(examples)} seen with usable context.")
     model = fit_pairs(recordings)
     evaluate_pairs(recordings)
-    return {"model": model, "mode": "confirmed_pairs", "threshold": PAIR_THRESHOLD, "label_source": "auto"}, labels
+    return {"model": model, "mode": "confirmed_pairs", "threshold": PAIR_THRESHOLD, "label_source": "auto",
+            "strong_level": strong_level}, labels
 
 
 class WatchClicker:
@@ -322,6 +327,10 @@ class WatchClicker:
         self.with_context = trained.get("mode") == "confirmed_pairs"
         self.pair_mode = self.with_context or trained.get("mode") == "pairs"
         if self.pair_mode:
+            if "strong_level" not in trained:
+                raise ValueError(f"{MODEL_FILE.name} is from an older version. Retrain it with "
+                                 "python3 project/watch_click_model.py --auto-label")
+            self.strong_level = trained["strong_level"]
             self.pair_trigger = PairTrigger(trained["threshold"])
             self.duration = auto.HISTORY_S
             self.resume_time = -math.inf
@@ -385,7 +394,7 @@ class WatchClicker:
         fired = False
         while self.next_time <= now:
             history = pair_history(histories, self.next_time)
-            pair = auto.latest_pair(history, MAX_SAMPLE_GAP_S, self.next_time,
+            pair = auto.latest_pair(history, MAX_SAMPLE_GAP_S, self.next_time, strong_level=self.strong_level,
                                     with_context=self.with_context) if history is not None else None
             if pair is None or not pair.clear_pulses or pair.end <= self.resume_time:
                 self.p = 0.0

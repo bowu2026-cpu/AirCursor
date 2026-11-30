@@ -13,6 +13,7 @@ RECENT_RELEASE_S = .30
 CONTEXT_S = .18
 CONFIRMED_RELEASE_S = .45
 MIN_PULSE_CONTRAST = 1.75
+STRONG_QUANTILE = .90
 
 
 class PairObservation(NamedTuple):
@@ -63,33 +64,56 @@ def _best_separated_pairs(pairs):
     return list(reversed(result))
 
 
-def find_fist_intervals(acc, gyro, gravity, max_gap):
-    """Return weak time labels, using close and release impulses during near-steady wrist pose."""
-    streams = (acc, gyro, gravity)
+def _envelope(streams, max_gap):
+    """Acceleration envelope on the common time grid, with the samples usable for pulse detection."""
     start = max(stream[0, 0] for stream in streams)
     stop = min(stream[-1, 0] for stream in streams)
     t = np.arange(start, stop, 1 / cm.FS)
-    if len(t) < cm.FS * 2:
-        return []
-
     covered = np.ones(len(t), dtype=bool)
+    if len(t) < cm.FS * 2:
+        return t, covered, np.zeros(len(t)), np.zeros(len(t), dtype=bool)
     for stream in streams:
         gaps = np.flatnonzero(np.diff(stream[:, 0]) > max_gap)
         for i in gaps:
             covered &= (t <= stream[i, 0]) | (t >= stream[i + 1, 0])
-
-    a, g, pose = (_resample(stream, t) for stream in streams)
-    pose /= np.maximum(np.linalg.norm(pose, axis=1, keepdims=True), 1e-9)
+    a = _resample(streams[0], t)
     # RMS preserves small acceleration bursts while suppressing isolated noisy samples.
     kernel = np.ones(round(.08 * cm.FS))
     envelope = np.sqrt(np.convolve(np.sum(a * a, axis=1), kernel / kernel.size, mode="same"))
     valid = covered & (t >= start + .75) & (t <= stop - .15)
+    return t, covered, envelope, valid
+
+
+def training_strong_level(click_recordings, max_gap):
+    """Pulse strength that a click must reach, from all training click recordings pooled together."""
+    envelopes = []
+    for streams in click_recordings:
+        _, _, envelope, valid = _envelope(streams, max_gap)
+        envelopes.append(envelope[valid])
+    envelopes = np.concatenate(envelopes) if envelopes else np.empty(0)
+    if not envelopes.size:
+        raise ValueError("No usable click recording to set the pulse strength threshold.")
+    return float(np.quantile(envelopes, STRONG_QUANTILE))
+
+
+def find_fist_intervals(acc, gyro, gravity, max_gap, strong_level):
+    """Return weak time labels, using close and release impulses during near-steady wrist pose.
+
+    strong_level comes from the training click recordings (training_strong_level), so a pulse is
+    compared with the training data rather than with the motion around it."""
+    streams = (acc, gyro, gravity)
+    t, covered, envelope, valid = _envelope(streams, max_gap)
+    if len(t) < cm.FS * 2:
+        return []
+
+    g, pose = (_resample(stream, t) for stream in streams[1:])
+    pose /= np.maximum(np.linalg.norm(pose, axis=1, keepdims=True), 1e-9)
     if not valid.any():
         return []
     baseline = np.median(envelope[valid])
     noise = 1.4826 * np.median(abs(envelope[valid] - baseline))
     minimum = max(.105, baseline + 1.8 * noise)
-    strong = max(minimum, np.quantile(envelope[valid], .90))
+    strong = max(minimum, strong_level)
     envelope[~valid] = 0.0
 
     peaks = _acceleration_peaks(envelope, minimum)
@@ -220,11 +244,11 @@ def confirmed_features(signals, start, end, max_gap):
     return np.r_[base, np.log1p(detail)], clear_pulses
 
 
-def latest_pair(signals, max_gap, time_s, *, with_context=False):
+def latest_pair(signals, max_gap, time_s, *, strong_level, with_context=False):
     """Score only a recent release against the history available at this time."""
     if any(len(signal) < 2 for signal in signals):
         return None
-    pairs = find_fist_intervals(*signals, max_gap)
+    pairs = find_fist_intervals(*signals, max_gap, strong_level)
     if not pairs:
         return None
     start, end = pairs[-1]
