@@ -7,8 +7,9 @@ Team: Victor Chen, Bo Wu, Sicheng Liu, Chih Yuan Tung, Shizhen Zhang
 ## Layout
 
 - `proposal/v3/` final proposal (PDF and slides)
-- `project/air_cursor_windows.py` / `project/air_cursor_mac.py` tilt moves the cursor (calibration, dead zone, smoothing, speed cap); a double wrist twist clicks at the spot where the cursor was before the twist. The Mac version also scales the speed to the screen width and waits for macOS to apply the cursor move before clicking
-- `project/click_model.py` Part 3: trains and evaluates the click classifier (random forest on 2.5 s windows), saves `click_model.joblib`
+- `project/air_cursor_windows.py` / `project/air_cursor_mac.py` control the cursor continuously from calibrated tilt. The watch uses a fist-and-release click, and the phone prototype uses a double twist.
+- Keep local Wear OS recordings in `project/watch_data/`. `project/watch_source.py` reads Sensor Logger recordings and live HTTP Push data.
+- `project/watch_click_model.py` trains the fist-and-release detector on labelled watch intervals. `project/click_model.py` trains the original phone model.
 - `project/save_recording.py` saves the current phyphox recording into `project/data/<name>/`
 - `project/phyphox_stream.py` prints live accelerometer and gyroscope values from phyphox
 - `project/sensorlogger_receiver.py` receives Sensor Logger HTTP push data (for testing Apple Watch streaming)
@@ -16,6 +17,53 @@ Team: Victor Chen, Bo Wu, Sicheng Liu, Chih Yuan Tung, Shizhen Zhang
   - `A_flick` 10 single wrist flicks
   - `B_twist` 10 double wrist twists
   - `C_nonclick` about 70 s of everyday motion (cups, typing, raising the arm, waving)
+
+## Wear OS watch
+
+Install the Python dependencies in `requirements.txt`. Keep the Wear OS watch paired with the Android phone and open Sensor Logger on both devices. In the phone app, enable **Wrist Motion**, then configure [HTTP Push](https://github.com/tszheichoi/awesome-sensor-logger/blob/main/PUSHING.md#http-push) for `http://<computer-LAN-IP>:8000/data`. The phone and computer need to be on the same local network. For responsive cursor control use a short push batch period, such as 100 ms if available.
+
+```sh
+python3 project/air_cursor_mac.py --sensor-logger
+```
+
+Use `project/air_cursor_windows.py` on Windows. Start recording in Sensor Logger. AirCursor uses a level, face-up watch as neutral with the wearing orientation used in the recordings. Tilting the forearm moves the cursor for as long as you hold the tilt. Returning the watch to level stops it. The default dead zone is 4° and can be tuned with `--dead-zone`.
+
+For a different wearing orientation, add `--calibrate` and follow the neutral, right, left, up and down prompts. Set each pose, press Enter with your other hand, and hold until the countdown ends. AirCursor saves these poses in `project/watch_calibration.json`. Add `--saved` on later runs to reuse them.
+
+AirCursor accepts Sensor Logger's one-second push interval. It lowers the cursor speed for slower pushes so the pointer travels less between updates. Steer and release clicks with time for the next batch to arrive. If watch data pauses during calibration, the current pose restarts when fresh data returns.
+
+To check a recording, run the same controller with a recording folder and `--show`.
+
+```sh
+python3 project/air_cursor_mac.py --replay project/watch_data/Left_and_right_4-2026-11-30_04-49-20 --show
+python3 project/air_cursor_mac.py --replay project/watch_data/Left_and_right_4-2026-11-30_04-49-20 --dry
+```
+
+`--dry` shows the cursor velocities with the level-watch default. Use `--saved` or pass `--calibration` to replay with a saved calibration instead. Both replay commands read `WatchGravity.csv`, `WatchAccelerometer.csv` and `WatchGyroscope.csv` by header and elapsed time.
+
+### Test the watch with the target demo
+
+Open the [target demo](project/demo_targets.html) in a browser on the computer. Launch AirCursor with `--sensor-logger` as above so it sends mouse events to the page. Tilt your wrist to reach a target, return to neutral, and make and release a fist to click. The page counts hits and misses. Press **R** to reset. Use `--print-click` when checking detections in the terminal.
+
+### Train fist-and-release clicks
+
+Use automatic labels for the current `watch_data` recordings.
+
+```sh
+python3 project/watch_click_model.py --auto-label --save-labels project/watch_click_auto_labels.csv
+```
+
+The script finds pairs of short linear acceleration bursts with opposing gyro motion and small wrist tilt. Candidate pairs in `Click_` recordings supply weak click labels. Similar pairs in steering and `Nonclick_` recordings supply non-click labels. The detector checks that both bursts stand out from nearby movement, waits for about 180 ms of sensor data after the candidate, and confirms the same release twice before clicking. The classifier trains on streaming observations. The trainer reports results by held-out recording round and uses several sampling offsets. Hit counts are relative to the exported automatic estimates.
+
+Use `--print-click` for an on-watch check. Record everyday background motion in separate `Nonclick_` folders (for example, typing, walking, reaching for a cup, and adjusting the watch). Keep a separate recording for checking false clicks and record some intentional clicks with independently marked release times to measure missed clicks.
+
+For independently timed clicks, make a CSV with the columns `recording,start_s,end_s,group`. Use the exact watch recording folder name and seconds from the beginning of the recording. Synchronized video or cue logs can mark the start of the fist and the end of the release. The optional `group` column identifies the participant. To assign a steering recording to a participant, add a row with its recording and group and empty time fields.
+
+```sh
+python3 project/watch_click_model.py --labels /path/to/fist-labels.csv
+```
+
+The independently timed mode trains on windows around the supplied releases, steering, and the period before each release. Name additional background recordings `Nonclick_...`. Both modes save `project/watch_click_model.joblib` for the watch controller.
 
 ## Setup guide: Mac + iPhone
 

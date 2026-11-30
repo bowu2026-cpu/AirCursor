@@ -1,16 +1,14 @@
-"""AirCursor: wrist tilt moves the cursor (Part 2), a double wrist twist clicks (Part 3).
+"""AirCursor: continuous wrist-tilt cursor control and gesture clicking.
 
-Input is phyphox remote access on a phone strapped to the wrist (stand-in until the watch works),
-or a recorded phyphox folder (replay, also usable as the demo backup).
+Input can be a Sensor Logger watch stream, a recorded watch folder, or phyphox.
+The watch uses fist-and-release clicks; phyphox uses the original double wrist twist.
 
 Calibration is guided: hold still, then tilt right, left, up and down when asked. The program
-learns from this which way each direction moves the gravity vector, so it works for any phone
-placement without changing settings. The result is saved to calibration.json.
-
-Clicking uses the model from click_model.py (click_model.joblib). The click is placed where the
-cursor was just before the twist began, and the cursor stays still for a moment afterwards.
+learns how each direction moves the gravity vector. Watch and phone calibrations are saved separately.
 
 Usage:
+  python air_cursor_windows.py --sensor-logger              Wear OS via Sensor Logger HTTP Push
+  python air_cursor_windows.py --replay watch_data/<folder> --show  inspect recorded watch tilt
   python air_cursor_windows.py http://10.0.0.213              calibrate, then control the cursor
   python air_cursor_windows.py http://10.0.0.213 --saved      reuse the last calibration
   python air_cursor_windows.py http://10.0.0.213 --show       only print tilt angles
@@ -31,6 +29,8 @@ import numpy as np
 import requests
 
 import click_model as cm
+import watch_click_model as watch_click
+import watch_source as ws
 
 # ---------------- settings (tune these) ----------------
 DEAD_ZONE_DEG = 4.0      # tilt smaller than this does not move the cursor
@@ -165,54 +165,79 @@ class ReplaySource:
         return a[:, 0], a[:, 1:], g[:, 0], g[:, 1:]
 
 
-def wait_for_data(src):
+def wait_for_data(src, watch=False):
+    hint = "start Sensor Logger Wrist Motion" if watch else "press the play button in phyphox"
     while src.read() is None:
-        print("Waiting for data... (press the play button in phyphox)", end="\r")
+        print(f"Waiting for data... ({hint})", end="\r")
         time.sleep(0.3)
 
 
 # ---------------- calibration ----------------
-def collect(src, seconds, msg):
+def collect(src, seconds, msg, *, watch=False):
     """Gravity directions (unit vectors) over the last 60% of the window, after the user has settled."""
-    print(msg)
-    samples, start = [], time.time()
-    end = start + seconds
-    while time.time() < end:
-        r = src.read()
-        if r and time.time() > start + 0.4 * seconds:
-            samples.append(unit(r[:3]))
-        print(f"   {end - time.time():4.1f} s ", end="\r")
-        time.sleep(1 / POLL_HZ)
-    print()
-    return mean_unit(samples)
+    while True:
+        print(msg)
+        samples, start = [], time.time()
+        end = start + seconds
+        while time.time() < end:
+            r = src.read()
+            if r and time.time() > start + 0.4 * seconds and (not watch or r[3]):
+                samples.append(unit(r[:3]))
+            print(f"   {end - time.time():4.1f} s ", end="\r")
+            time.sleep(1 / POLL_HZ)
+        print()
+        if samples:
+            return mean_unit(samples)
+        if not watch:
+            raise ValueError("No samples during calibration. Check the sensor stream and start again.")
+        print("Watch data paused. Keep Sensor Logger recording. This pose will restart when data returns.")
+        wait_for_data(src, watch=True)
 
 
-def calibrate(src):
-    input("\nCalibration. Strap the phone on as during use, then press Enter to start.")
-    g0 = collect(src, CAL_NEUTRAL_S, "1/5  Hold your arm in a comfortable neutral pose and keep still.")
-    gr = collect(src, CAL_HOLD_S, "2/5  Tilt RIGHT (twist the forearm) as far as is comfortable, and hold.")
-    gl = collect(src, CAL_HOLD_S, "3/5  Tilt LEFT as far as is comfortable, and hold.")
-    gu = collect(src, CAL_HOLD_S, "4/5  Point UP (tilt the whole forearm at the elbow), and hold.")
-    gd = collect(src, CAL_HOLD_S, "5/5  Point DOWN, and hold.")
+def calibrate(src, path=CAL_FILE, dead_zone=DEAD_ZONE_DEG, *, watch=False):
+    poses = {
+        "neutral": (CAL_NEUTRAL_S, "1/5  Hold your arm in a comfortable neutral pose and keep still."),
+        "right": (CAL_HOLD_S, "2/5  Roll the forearm wearing the sensor to the RIGHT and hold."),
+        "left": (CAL_HOLD_S, "3/5  Roll the forearm wearing the sensor to the LEFT and hold."),
+        "up": (CAL_HOLD_S, "4/5  Tilt your forearm UP at the elbow and hold."),
+        "down": (CAL_HOLD_S, "5/5  Tilt your forearm DOWN at the elbow and hold."),
+    }
+    if not watch:
+        input("\nCalibration. Wear the device as during use, then press Enter to start.")
+    else:
+        print("\nWatch calibration. Keep Sensor Logger recording throughout the five poses.")
+    pending = list(poses)
+    gravity = {}
+    while True:
+        for pose in pending:
+            duration, instruction = poses[pose]
+            if watch:
+                input(f"\n{instruction}\nPress Enter with your other hand when ready: ")
+            gravity[pose] = collect(src, duration, instruction, watch=watch)
 
-    ux = unit(sub(gr, gl))                        # screen right
-    uy = unit(sub(gd, gu))                        # screen down
-    uy = unit(sub(uy, [dot(uy, ux) * x for x in ux]))   # keep the two directions independent
-    cal = {"g0": g0, "ux": ux, "uy": uy,
-           "right": proj_deg(gr, g0, ux), "left": -proj_deg(gl, g0, ux),
-           "down": proj_deg(gd, g0, uy), "up": -proj_deg(gu, g0, uy)}
-    print("Tilt reached: right %.0f, left %.0f, up %.0f, down %.0f degrees"
-          % (cal["right"], cal["left"], cal["up"], cal["down"]))
-    weak = [k for k in ("right", "left", "up", "down") if cal[k] < DEAD_ZONE_DEG + 5]
+        g0, gr, gl, gu, gd = (gravity[pose] for pose in poses)
+        ux = unit(sub(gr, gl))                    # screen right
+        uy = unit(sub(gd, gu))                    # screen down
+        uy = unit(sub(uy, [dot(uy, ux) * x for x in ux]))
+        cal = {"g0": g0, "ux": ux, "uy": uy,
+               "right": proj_deg(gr, g0, ux), "left": -proj_deg(gl, g0, ux),
+               "down": proj_deg(gd, g0, uy), "up": -proj_deg(gu, g0, uy)}
+        print("Tilt reached: right %.0f, left %.0f, up %.0f, down %.0f degrees"
+              % (cal["right"], cal["left"], cal["up"], cal["down"]))
+        pending = [pose for pose in ("right", "left", "up", "down") if cal[pose] <= dead_zone]
+        if not watch or not pending:
+            break
+        print("Repeat these directions with a clearer tilt: " + ", ".join(pending))
+    weak = [k for k in ("right", "left", "up", "down") if cal[k] < dead_zone + 5]
     if weak:
         print("Warning: hardly any tilt for " + ", ".join(weak) + ". Run again and tilt further.")
-    with open(CAL_FILE, "w") as f:
+    with open(path, "w") as f:
         json.dump(cal, f, indent=1)
     return cal
 
 
-def load_calibration():
-    with open(CAL_FILE) as f:
+def load_calibration(path=CAL_FILE):
+    with open(path) as f:
         cal = json.load(f)
     print("Using saved calibration: right %.0f, left %.0f, up %.0f, down %.0f degrees"
           % (cal["right"], cal["left"], cal["up"], cal["down"]))
@@ -267,14 +292,14 @@ class Clicker:
 
 
 # ---------------- control ----------------
-def axis_speed(dev, reach_pos, reach_neg):
+def axis_speed(dev, reach_pos, reach_neg, dead_zone=DEAD_ZONE_DEG):
     """Signed speed in px/s: dead zone, then a power curve up to the speed cap.
     Full speed at FULL_SPEED_AT of the tilt reached in that direction during calibration."""
     a = abs(dev)
-    if a < DEAD_ZONE_DEG:
+    if a < dead_zone:
         return 0.0
-    full = max(DEAD_ZONE_DEG + 5.0, FULL_SPEED_AT * (reach_pos if dev > 0 else reach_neg))
-    r = min((a - DEAD_ZONE_DEG) / (full - DEAD_ZONE_DEG), 1.0)
+    full = max(dead_zone + 5.0, FULL_SPEED_AT * (reach_pos if dev > 0 else reach_neg))
+    r = min((a - dead_zone) / (full - dead_zone), 1.0)
     return math.copysign(r ** GAMMA * MAX_SPEED, dev)
 
 
@@ -304,7 +329,7 @@ def twist_start_position(history, now):
     return history[0][1] if history else None
 
 
-def control(src, cal, dry, clicker, print_click):
+def control(src, cal, dry, clicker, print_click, *, watch=False, dead_zone=DEAD_ZONE_DEG):
     mouse = None
     if not dry:
         from pynput.mouse import Button, Controller
@@ -314,21 +339,27 @@ def control(src, cal, dry, clicker, print_click):
     last_new = last_loop = time.time()
     history = deque()                 # (wall time, cursor position, rotation speed), to place the click
     still_until, n_clicks, next_status = 0.0, 0, 0.0
-    print("Controlling the cursor. Return to neutral to stop it; twist twice quickly to click; Ctrl+C to quit.")
+    gesture = "make and release a fist" if watch else "twist twice quickly"
+    click_hint = f" {gesture.capitalize()} to click." if clicker else ""
+    print(f"Controlling the cursor. Return to neutral to stop it.{click_hint} Ctrl+C to quit.")
     while True:
         now = time.time()
         dt, last_loop = now - last_loop, now
         r = src.read()
+        stale_s, speed_scale = getattr(src, "timing", (STALE_S, 1.0)) if watch else (STALE_S, 1.0)
         if r and r[3]:
+            if watch and now - last_new > STALE_S:
+                # Use a new pose directly if several sensor updates arrived together.
+                g = None
             last_new = now
             new = unit(r[:3])
             g = new if g is None else unit([a + SMOOTH * (b - a) for a, b in zip(g, new)])
         dx_deg = dy_deg = vx = vy = 0.0
-        if g is not None and now - last_new <= STALE_S:     # no fresh data: do not let the cursor drift
+        if g is not None and now - last_new <= stale_s:
             dx_deg = proj_deg(g, cal["g0"], cal["ux"])
             dy_deg = proj_deg(g, cal["g0"], cal["uy"])
-            vx = axis_speed(dx_deg, cal["right"], cal["left"])
-            vy = axis_speed(dy_deg, cal["down"], cal["up"])
+            vx = speed_scale * axis_speed(dx_deg, cal["right"], cal["left"], dead_zone)
+            vy = speed_scale * axis_speed(dy_deg, cal["down"], cal["up"], dead_zone)
         if now < still_until:                                 # just clicked: let the twist finish
             vx = vy = 0.0
         # ease the actual speed toward the target: new samples arrive ~36 times a second, and jumping
@@ -354,23 +385,24 @@ def control(src, cal, dry, clicker, print_click):
                 fired, _, speed = clicker.update()
             except Exception as e:                  # never let the classifier stop the cursor
                 print(f"\nclick detection error: {e}")
-        if mouse:
+        if mouse and not watch:
             history.append((now, mouse.position, speed))
             while history and history[0][0] < now - 3.0:
                 history.popleft()
         if fired:
             n_clicks += 1
             if mouse and not print_click:
-                aim = twist_start_position(history, now)
+                aim = None if watch else twist_start_position(history, now)
                 if aim is not None:
                     mouse.position = aim
                 mouse.click(Button.left)
             print(f"\nCLICK {n_clicks}" + (" (not sent)" if print_click or not mouse else ""))
-            still_until = now + AFTER_CLICK_S
+            if not watch:
+                still_until = now + AFTER_CLICK_S
 
         if now >= next_status:                     # status line 10 times a second is enough
             next_status = now + 0.1
-            state = "NO DATA" if now - last_new > STALE_S else ""
+            state = "NO DATA" if now - last_new > stale_s else ""
             p = f" | click p {clicker.p:.2f}" if clicker else ""
             print(f"tilt x {dx_deg:+6.1f}  y {dy_deg:+6.1f} | speed x {vx:+5.0f} y {vy:+5.0f}{p} {state}     ",
                   end="\r", flush=True)
@@ -394,34 +426,68 @@ def main():
     disable_quick_edit()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("url", nargs="?", default="http://10.0.0.213")
-    ap.add_argument("--replay", help="recorded phyphox folder to play back instead of live data")
-    ap.add_argument("--saved", action="store_true", help="reuse the last calibration")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--replay", help="Sensor Logger watch or phyphox recording folder")
+    mode.add_argument("--sensor-logger", action="store_true", help="listen for Sensor Logger watch HTTP Push")
+    ap.add_argument("--listen", default="0.0.0.0", help="HTTP Push listen address")
+    ap.add_argument("--port", type=int, default=8000, help="HTTP Push listen port")
+    ap.add_argument("--calibration", help="path to the calibration JSON")
+    ap.add_argument("--dead-zone", type=float, default=DEAD_ZONE_DEG, help="neutral dead zone in degrees")
+    calibration_mode = ap.add_mutually_exclusive_group()
+    calibration_mode.add_argument("--saved", action="store_true", help="reuse the last calibration")
+    calibration_mode.add_argument("--calibrate", action="store_true", help="set custom directions with live data")
     ap.add_argument("--show", action="store_true", help="only print tilt angles")
     ap.add_argument("--dry", action="store_true", help="do not move the mouse")
     ap.add_argument("--no-click", action="store_true", help="cursor only, no click detection")
     ap.add_argument("--print-click", action="store_true", help="show detected clicks without clicking")
     args = ap.parse_args()
+    if not 0 <= args.dead_zone < 90:
+        ap.error("--dead-zone must be between 0 and 90 degrees")
+    if args.calibrate and args.replay:
+        ap.error("--calibrate requires live sensor data")
 
-    src = ReplaySource(args.replay) if args.replay else LiveSource(args.url)
+    watch = args.sensor_logger or bool(args.replay and ws.is_watch_recording(args.replay))
+    calibration = args.calibration or (ws.CALIBRATION_FILE if watch else CAL_FILE)
+    src = None
     try:
-        wait_for_data(src)
+        if args.replay:
+            src = ws.WatchReplaySource(args.replay) if watch else ReplaySource(args.replay)
+        elif watch:
+            src = ws.WatchLiveSource(args.listen, args.port)
+        else:
+            src = LiveSource(args.url)
+        wait_for_data(src, watch)
         if args.show:
             show_angles(src)
-        if args.saved or args.replay:
-            if not os.path.exists(CAL_FILE):
-                raise SystemExit("No saved calibration yet. Run once with live data first.")
-            cal = load_calibration()
+        if watch and not (args.calibrate or args.saved or args.calibration):
+            cal = ws.level_calibration()
+            print("A level, face-up watch is neutral. Use --calibrate for a different wearing position.")
+        elif args.saved or args.replay:
+            if not os.path.exists(calibration):
+                raise SystemExit(f"No saved calibration at {calibration}. Calibrate live first or use --show.")
+            cal = load_calibration(calibration)
+            if args.saved and watch and not args.replay and any(
+                    cal[pose] <= args.dead_zone for pose in ("right", "left", "up", "down")):
+                print("The saved watch calibration has an invalid direction. Starting guided calibration.")
+                cal = calibrate(src, calibration, args.dead_zone, watch=True)
         else:
-            cal = calibrate(src)
+            cal = calibrate(src, calibration, args.dead_zone, watch=watch)
         clicker = None
         if not args.no_click:
-            if os.path.exists(cm.MODEL_FILE):
-                clicker = Clicker(src)
+            model = watch_click.MODEL_FILE if watch else cm.MODEL_FILE
+            if os.path.exists(model):
+                clicker = watch_click.WatchClicker(src) if watch else Clicker(src)
             else:
-                print("No click model yet (run click_model.py). Cursor only.")
-        control(src, cal, args.dry, clicker, args.print_click)
+                trainer = "watch_click_model.py" if watch else "click_model.py"
+                print(f"No click model yet (see {trainer}). Cursor only.")
+        control(src, cal, args.dry, clicker, args.print_click, watch=watch, dead_zone=args.dead_zone)
     except KeyboardInterrupt:
         print("\nStopped.")
+    except (OSError, ValueError) as error:
+        ap.error(str(error))
+    finally:
+        if isinstance(src, ws.WatchLiveSource):
+            src.close()
 
 
 if __name__ == "__main__":

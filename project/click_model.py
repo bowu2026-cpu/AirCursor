@@ -122,7 +122,7 @@ def principal_axes(X):
     return (Xc @ V[:, order]).T, w / (w.sum() + 1e-9)
 
 
-def features(A, G):
+def features(A, G, *, gravity_offset=9.81):
     """Feature vector for one window (rows = samples at FS). Independent of how the phone is
     oriented on the wrist: magnitudes, and signals along the window's own principal axes."""
     gm = np.linalg.norm(G, axis=1)
@@ -130,7 +130,7 @@ def features(A, G):
     g_axes, g_share = principal_axes(G)
     a_axes, a_share = principal_axes(A)
     f = list(g_share) + list(a_share)
-    for s in list(g_axes) + [gm, am - 9.81] + list(a_axes):
+    for s in list(g_axes) + [gm, am - gravity_offset] + list(a_axes):
         d = np.diff(s)
         f += [s.std(), np.abs(s).max(), s.max() - s.min(), np.abs(d).mean()]
     n = len(gm)
