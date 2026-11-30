@@ -8,7 +8,7 @@ Team: Victor Chen, Bo Wu, Sicheng Liu, Chih Yuan Tung, Shizhen Zhang
 
 - `proposal/v3/` final proposal (PDF and slides)
 - `project/air_cursor_windows.py` / `project/air_cursor_mac.py` control the cursor continuously from calibrated tilt. The watch uses a fist-and-release click, and the phone prototype uses a double twist.
-- Keep local Wear OS recordings in `project/watch_data/`. `project/watch_source.py` reads Sensor Logger recordings and live HTTP Push data.
+- `project/watch_data/` contains 20 original Wear OS recordings with five watch sensor channels per recording. `project/watch_source.py` reads these Sensor Logger CSVs and live HTTP Push data.
 - `project/watch_click_model.py` trains the fist-and-release detector on labelled watch intervals. `project/click_model.py` trains the original phone model.
 - `project/save_recording.py` saves the current phyphox recording into `project/data/<name>/`
 - `project/phyphox_stream.py` prints live accelerometer and gyroscope values from phyphox
