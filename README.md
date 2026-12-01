@@ -30,6 +30,8 @@ Start recording in Sensor Logger with your wrist resting comfortably. The defaul
 
 When click detection is enabled, a sharp jolt can briefly block movement from starting while the pointer is at rest. This reduces pointer movement from clasping or releasing the hand.
 
+During a mostly horizontal or vertical stroke, the controller reduces smaller movements on the other axis. A deliberate diagonal still uses both axes at the normal gain.
+
 `--watch-steering stroke` selects the older watch orientation mapping. `--watch-steering hybrid` uses bidirectional gyroscope movement with a gain that increases for quick turns. The optional `--watch-hold-assist` selects hybrid steering and adds movement while holding a turn of about 18° or more. `--watch-steering rotation` selects unbuffered relative steering. `--watch-steering continuous` keeps moving while holding a turn outside the dead zone.
 
 On Mac, `--watch-steering tilt` selects the previous tilt-to-speed mode, which is also the mode used by `project/air_cursor_windows.py`. In tilt mode, holding a tilt keeps the cursor moving, and returning the watch to level stops it. Its default dead zone is 4° and can be tuned with `--dead-zone`.

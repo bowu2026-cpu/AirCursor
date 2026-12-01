@@ -76,6 +76,8 @@ WATCH_TRACKPAD_STOP_RATE = 0.105
 WATCH_TRACKPAD_START_S = 0.065
 WATCH_TRACKPAD_START_ANGLE = math.radians(0.85)
 WATCH_TRACKPAD_FILTER_S = 0.038
+WATCH_TRACKPAD_CROSS_AXIS_FLOOR = 0.22
+WATCH_TRACKPAD_DIAGONAL_RATIO = 0.55
 WATCH_TRACKPAD_IMPULSE_WINDOW_S = 0.028
 WATCH_TRACKPAD_IMPULSE_HOLD_S = 0.045
 WATCH_TRACKPAD_IMPULSE_MIN = 1.9
@@ -562,7 +564,7 @@ class WatchTrackpadAxis:
 
     def _movement_rate(self, rate, other_rate, dt):
         # Use separate start and stop thresholds so slow adjustments don't repeatedly stall.
-        cross_axis_floor = .22 * abs(other_rate)
+        cross_axis_floor = WATCH_TRACKPAD_CROSS_AXIS_FLOOR * abs(other_rate)
         if abs(rate) <= max(WATCH_TRACKPAD_STOP_RATE, cross_axis_floor):
             self.moving = False
             self.pending_angle = self.pending_time = 0.0
@@ -631,6 +633,16 @@ class WatchTrackpad:
         self.acceleration.extend((stamp, math.hypot(x, y, z)) for stamp, x, y, z in acceleration)
         return self.playback.advance(self.motion(samples), min(dt, 2 / WATCH_PLAYBACK_HZ))
 
+    @staticmethod
+    def _cross_axis_weight(rate, other_rate):
+        """Fade off-axis motion smoothly before accepting a deliberate diagonal."""
+        magnitude, other = abs(rate), abs(other_rate)
+        if magnitude >= WATCH_TRACKPAD_DIAGONAL_RATIO * other:
+            return 1.0
+        span = WATCH_TRACKPAD_DIAGONAL_RATIO - WATCH_TRACKPAD_CROSS_AXIS_FLOOR
+        blend = max(0.0, (magnitude / other - WATCH_TRACKPAD_CROSS_AXIS_FLOOR) / span)
+        return blend * blend * (3.0 - 2.0 * blend)
+
     def motion(self, samples):
         for stamp, roll, pitch, yaw in samples:
             elapsed = 0.0 if self.stamp is None else stamp - self.stamp
@@ -669,6 +681,8 @@ class WatchTrackpad:
                 continue
             dx = self.x.advance(self.speed_x, self.speed_y, elapsed)
             dy = self.y.advance(self.speed_y, self.speed_x, elapsed)
+            dx *= self._cross_axis_weight(self.speed_x, self.speed_y)
+            dy *= self._cross_axis_weight(self.speed_y, self.speed_x)
             vx = dx * (self.x_scale[1] if dx > 0 else self.x_scale[0]) / elapsed
             vy = dy * (self.y_scale[1] if dy > 0 else self.y_scale[0]) / elapsed
             yield elapsed, vx, vy
