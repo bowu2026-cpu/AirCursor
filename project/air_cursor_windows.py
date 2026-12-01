@@ -474,7 +474,7 @@ def main():
             cal = calibrate(src, calibration, args.dead_zone, watch=watch)
         clicker = None
         if not args.no_click:
-            model = watch_click.MODEL_FILE if watch else cm.MODEL_FILE
+            model = watch_click.model_path(watch_click.MODEL_FILE) if watch else cm.MODEL_FILE
             if os.path.exists(model):
                 clicker = watch_click.WatchClicker(src) if watch else Clicker(src)
             else:

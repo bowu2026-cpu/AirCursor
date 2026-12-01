@@ -19,10 +19,13 @@ WATCH_FILES = {
     "acceleration": "WatchAccelerometer.csv",
     "gyroscope": "WatchGyroscope.csv",
 }
+ORIENTATION_FILE = "WatchOrientation.csv"
+ORIENTATION_TIMEOUT_S = 0.30
 DATA_TIMEOUT_S = 0.5
 MAX_BATCH_INTERVAL_S = 1.25
 BATCH_GRACE_S = 0.30
 STEERING_INTERVAL_S = 0.30
+ROTATION_HISTORY_S = 0.25
 CALIBRATION_FILE = Path(__file__).with_name("watch_calibration.json")
 
 
@@ -57,18 +60,20 @@ def is_watch_recording(path):
 
 def read_watch_csv(folder, sensor):
     """Return sorted, unique rows in (elapsed seconds, x, y, z) order."""
-    path = Path(folder) / WATCH_FILES[sensor]
-    fields = ("seconds_elapsed", "x", "y", "z")
+    orientation = sensor == "orientation"
+    path = Path(folder) / (ORIENTATION_FILE if orientation else WATCH_FILES[sensor])
+    components = ("qw", "qx", "qy", "qz") if orientation else ("x", "y", "z")
+    fields = ("seconds_elapsed", *components)
     with path.open(newline="", encoding="utf-8-sig") as stream:
         reader = csv.DictReader(stream)
         if not set(fields).issubset(reader.fieldnames or ()):
-            raise ValueError(f"Missing time or XYZ columns in {path}")
+            raise ValueError(f"Missing time or sensor columns in {path}")
         try:
-            values = np.asarray([[float(row[key]) for key in fields] for row in reader]).reshape(-1, 4)
+            values = np.asarray([[float(row[key]) for key in fields] for row in reader]).reshape(-1, len(fields))
         except (TypeError, ValueError) as error:
             raise ValueError(f"Invalid watch sample in {path}") from error
     valid = np.isfinite(values).all(axis=1) & (values[:, 0] >= 0)
-    if sensor == "gravity":
+    if sensor in ("gravity", "orientation"):
         valid &= np.linalg.norm(values[:, 1:], axis=1) > 0
     values = values[valid]
     _, indices = np.unique(values[:, 0], return_index=True)
@@ -89,10 +94,17 @@ class WatchReplaySource:
         self.gravity = read_watch_csv(folder, "gravity")
         self.a = read_watch_csv(folder, "acceleration")
         self.g = read_watch_csv(folder, "gyroscope")
+        try:
+            self.orientation = read_watch_csv(folder, "orientation")
+        except FileNotFoundError:
+            self.orientation = np.empty((0, 5))
         self.end = max(samples[-1, 0] for samples in (self.gravity, self.a, self.g))
         self.history_s = 4.0
         self.started = time.monotonic()
         self.last_index = -1
+        self.rotation_index = 0
+        self.acceleration_index = 0
+        self.orientation_index = 0
 
     def _now(self):
         elapsed = time.monotonic() - self.started
@@ -120,6 +132,32 @@ class WatchReplaySource:
             result.append(recent)
         return result
 
+    def read_rotation(self):
+        """Deliver each recorded gyro sample once, at its recorded time."""
+        end = np.searchsorted(self.g[:, 0], self._now(), side="right")
+        samples = self.g[self.rotation_index:end]
+        self.rotation_index = end
+        return samples
+
+    def read_steering_acceleration(self):
+        end = np.searchsorted(self.a[:, 0], self._now(), side="right")
+        samples = self.a[self.acceleration_index:end]
+        self.acceleration_index = end
+        return samples
+
+    def read_orientation(self):
+        now = self._now()
+        index = np.searchsorted(self.orientation[:, 0], now, side="right") - 1
+        if index >= 0 and now - self.orientation[index, 0] <= ORIENTATION_TIMEOUT_S:
+            return self.orientation[index]
+        return None
+
+    def read_orientation_samples(self):
+        end = np.searchsorted(self.orientation[:, 0], self._now(), side="right")
+        samples = self.orientation[self.orientation_index:end]
+        self.orientation_index = end
+        return samples
+
     def recent(self):
         return _history_arrays(*self.watch_history()[:2])
 
@@ -129,9 +167,10 @@ class WatchLiveSource:
 
     def __init__(self, host, port):
         self.lock = threading.Lock()
-        self.buffers = {key: deque() for key in WATCH_FILES}
+        self.buffers = {key: deque() for key in (*WATCH_FILES, "orientation")}
         self.received = {}
         self.new_gravity = False
+        self.last_steering_times = {}
         self.session = None
         self.origin = None
         self.history_s = 4.0
@@ -180,6 +219,12 @@ class WatchLiveSource:
                 values = item["values"]
                 if not isinstance(values, dict) or not 0 < stamp < 10**20:
                     continue
+                if name == "watchorientation":
+                    quaternion = tuple(float(values[key]) for key in ("qw", "qx", "qy", "qz"))
+                    norm = math.hypot(*quaternion)
+                    if math.isfinite(norm) and norm > 0:
+                        batch["orientation"].append((stamp, *(value / norm for value in quaternion)))
+                    continue
                 channels = {names[name]: ""} if name in names else {}
                 if name == "wristmotion":
                     channels = {"gravity": "gravity", "acceleration": "acceleration", "gyroscope": "rotationRate"}
@@ -208,6 +253,7 @@ class WatchLiveSource:
                 self.batch_intervals.clear()
                 self.timing = DEFAULT_TIMING
                 self.new_gravity = False
+                self.last_steering_times.clear()
                 for buf in self.buffers.values():
                     buf.clear()
             gravity = self.buffers["gravity"]
@@ -251,6 +297,47 @@ class WatchLiveSource:
             return [np.asarray(self.buffers[sensor]).reshape(-1, 4)
                     if now - self.received.get(sensor, -math.inf) <= self.timing.stale_s else np.empty((0, 4))
                     for sensor in ("acceleration", "gyroscope", "gravity")]
+
+    def read_rotation(self):
+        return self._read_steering_samples("gyroscope", DATA_TIMEOUT_S)
+
+    def read_steering_acceleration(self):
+        return self._read_steering_samples("acceleration", DATA_TIMEOUT_S)
+
+    def read_orientation_samples(self):
+        return self._read_steering_samples("orientation", ORIENTATION_TIMEOUT_S)
+
+    def _read_steering_samples(self, sensor, timeout):
+        """Read new samples once and skip backlog after a dropped connection."""
+        with self.lock:
+            readings = self.buffers[sensor]
+            if not readings or time.monotonic() - self.received[sensor] > timeout:
+                self.last_steering_times.pop(sensor, None)
+                return ()
+            latest = readings[-1][0]
+            last = self.last_steering_times.get(sensor)
+            if last is None:
+                samples = [readings[-1]]
+            else:
+                cutoff = max(last, latest - ROTATION_HISTORY_S)
+                samples = []
+                for sample in reversed(readings):
+                    if sample[0] <= cutoff:
+                        break
+                    samples.append(sample)
+                samples.reverse()
+            self.last_steering_times[sensor] = latest
+            origin_s = self.origin / 1e9
+            # Use a common time base so a new recording cannot continue the old one.
+            return [(origin_s + stamp, *components) for stamp, *components in samples]
+
+    def read_orientation(self):
+        with self.lock:
+            orientations = self.buffers["orientation"]
+            if orientations and time.monotonic() - self.received["orientation"] <= ORIENTATION_TIMEOUT_S:
+                stamp, *quat = orientations[-1]
+                return (self.origin / 1e9 + stamp, *quat)
+            return None
 
     def recent(self):
         return _history_arrays(*self.watch_history()[:2])

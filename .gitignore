@@ -16,6 +16,7 @@ __pycache__/
 project/calibration.json
 project/watch_calibration.json
 project/watch_click_model.joblib
+project/watch_release_model.joblib
 
 # session logs from air_cursor
 project/logs/

@@ -11,6 +11,7 @@ import numpy as np
 
 import click_model as cm
 import watch_auto_labels as auto
+import watch_release_model as release
 from watch_source import DATA_TIMEOUT_S, DEFAULT_TIMING, read_watch_csv
 
 
@@ -20,8 +21,16 @@ MAX_SAMPLE_GAP_S = 0.25
 RELEASE_MARGIN_S = 0.3
 BACKGROUND_PREFIXES = ("up_", "down_", "left_and_right_", "nonclick_")
 PAIR_THRESHOLD = .95
+WATCH_CLICK_COOLDOWN_S = 1.0
 PAIR_TRAIN_RELEASE_S = .40
 PAIR_REPLAY_PHASES = (0, cm.STEP_S / 3, 2 * cm.STEP_S / 3)
+
+
+def model_path(local_path):
+    """Prefer a locally trained model over the version shipped with the project."""
+    if local_path.is_file():
+        return local_path
+    return HERE / "models" / local_path.name
 
 
 def window_features(ta, a, tg, g, end, duration):
@@ -157,7 +166,7 @@ class PairTrigger:
         self.run = 0
 
     def step(self, time_s, release, probability):
-        if probability < self.threshold or release - self.last_click < cm.COOLDOWN_S:
+        if probability < self.threshold or release - self.last_click < WATCH_CLICK_COOLDOWN_S:
             self.run = 0
             return False
         consecutive = time_s - self.last_seen <= .16 and abs(release - self.last_candidate) <= .08
@@ -322,10 +331,12 @@ class WatchClicker:
     def __init__(self, source):
         import joblib
 
-        trained = joblib.load(MODEL_FILE)
+        trained = joblib.load(model_path(MODEL_FILE))
         self.model = trained["model"]
         self.with_context = trained.get("mode") == "confirmed_pairs"
         self.pair_mode = self.with_context or trained.get("mode") == "pairs"
+        release_path = model_path(release.MODEL_FILE)
+        self.release_model = joblib.load(release_path) if self.with_context and release_path.is_file() else None
         if self.pair_mode:
             if "strong_level" not in trained:
                 raise ValueError(f"{MODEL_FILE.name} is from an older version. Retrain it with "
@@ -402,6 +413,13 @@ class WatchClicker:
             else:
                 self.p = self.model.predict_proba(pair.features[None])[0, 1]
                 fired |= self.pair_trigger.step(self.next_time, pair.end, self.p)
+            if not fired and self.release_model is not None and history is not None:
+                minimum_release = max(self.resume_time, self.pair_trigger.last_click + WATCH_CLICK_COOLDOWN_S)
+                extra = release.strongest_release(self.release_model, history, self.next_time, minimum_release)
+                if extra is not None:
+                    self.pair_trigger.last_click, self.p = extra
+                    self.pair_trigger.run = 0
+                    fired = True
             self.next_time += cm.STEP_S
         return fired, now, 0.0
 

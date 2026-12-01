@@ -26,11 +26,17 @@ Install the Python dependencies in `requirements.txt`. Keep the Wear OS watch pa
 python3 project/air_cursor_mac.py --sensor-logger
 ```
 
-Use `project/air_cursor_windows.py` on Windows. Start recording in Sensor Logger. AirCursor uses a level, face-up watch as neutral with the wearing orientation used in the recordings. Tilting the forearm moves the cursor for as long as you hold the tilt. Returning the watch to level stops it. The default dead zone is 4° and can be tuned with `--dead-zone`.
+Start recording in Sensor Logger with your wrist resting comfortably. The default Mac mapping uses relative gyroscope movement at a fixed gain per direction. The same movement threshold applies in all four directions. A lower stop threshold lets you slow down for fine adjustments. The default gain favors precise aiming and may take several wrist strokes to cross the display. To reset your wrist without pulling the pointer back, pause briefly after the outward turn and then return. Changing direction without that pause moves the pointer in the new direction. Use `--watch-gain 0.7` for less movement or `--watch-gain 1.3` for more.
 
-For a different wearing orientation, add `--calibrate` and follow the neutral, right, left, up and down prompts. Set each pose, press Enter with your other hand, and hold until the countdown ends. AirCursor saves these poses in `project/watch_calibration.json`. Add `--saved` on later runs to reuse them.
+When click detection is enabled, a sharp jolt can briefly block movement from starting while the pointer is at rest. This reduces pointer movement from clasping or releasing the hand.
 
-AirCursor accepts Sensor Logger's one-second push interval. It lowers the cursor speed for slower pushes so the pointer travels less between updates. Steer and release clicks with time for the next batch to arrive. If watch data pauses during calibration, the current pose restarts when fresh data returns.
+`--watch-steering stroke` selects the older watch orientation mapping. `--watch-steering hybrid` uses bidirectional gyroscope movement with a gain that increases for quick turns. The optional `--watch-hold-assist` selects hybrid steering and adds movement while holding a turn of about 18° or more. `--watch-steering rotation` selects unbuffered relative steering. `--watch-steering continuous` keeps moving while holding a turn outside the dead zone.
+
+On Mac, `--watch-steering tilt` selects the previous tilt-to-speed mode, which is also the mode used by `project/air_cursor_windows.py`. In tilt mode, holding a tilt keeps the cursor moving, and returning the watch to level stops it. Its default dead zone is 4° and can be tuned with `--dead-zone`.
+
+For custom tilt directions, add `--calibrate` and follow the neutral, right, left, up and down prompts. Set each pose, press Enter with your other hand, and hold until the countdown ends. AirCursor saves these poses in `project/watch_calibration.json`. Add `--saved` on later runs to reuse them.
+
+Use short pushes such as 100 ms. The default queues timestamped gyroscope samples and updates the cursor between pushes. It drops old samples after a delayed burst. With one-second pushes, use tilt mode.
 
 To check a recording, run the same controller with a recording folder and `--show`.
 
@@ -39,11 +45,11 @@ python3 project/air_cursor_mac.py --replay project/watch_data/Left_and_right_4-2
 python3 project/air_cursor_mac.py --replay project/watch_data/Left_and_right_4-2026-11-30_04-49-20 --dry
 ```
 
-`--dry` shows the cursor velocities with the level-watch default. Use `--saved` or pass `--calibration` to replay with a saved calibration instead. Both replay commands read `WatchGravity.csv`, `WatchAccelerometer.csv` and `WatchGyroscope.csv` by header and elapsed time.
+`--dry` shows cursor movement without moving the pointer. Use `--watch-steering tilt` to show tilt velocities or `--saved` to replay with a saved tilt calibration. Watch replay uses `WatchGravity.csv`, `WatchAccelerometer.csv`, `WatchGyroscope.csv`, and `WatchOrientation.csv` when present.
 
 ### Test the watch with the target demo
 
-Open the [target demo](project/demo_targets.html) in a browser on the computer. Launch AirCursor with `--sensor-logger` as above so it sends mouse events to the page. Tilt your wrist to reach a target, return to neutral, and make and release a fist to click. The page counts hits and misses. Press **R** to reset. Use `--print-click` when checking detections in the terminal.
+Open the [target demo](project/demo_targets.html) in a browser on the computer. Launch AirCursor with `--sensor-logger` as above so it sends mouse events to the page. To click, leave any held travel pose, stop moving your wrist, then make and release a fist. In tilt or continuous mode, return to neutral before clicking. The page counts hits and misses. Press **R** to reset the demo score. Use `--print-click` when checking detections in the terminal.
 
 ### Train fist-and-release clicks
 
@@ -64,6 +70,8 @@ python3 project/watch_click_model.py --labels /path/to/fist-labels.csv
 ```
 
 The independently timed mode trains on windows around the supplied releases, steering, and the period before each release. Name additional background recordings `Nonclick_...`. Both modes save `project/watch_click_model.joblib` for the watch controller.
+
+The branch ships both trained Wear OS classifiers in `project/models/`. The release classifier uses cue-marked recordings and can trigger early on high-confidence releases. Both classifiers share a one-second cooldown. A model placed directly in `project/` overrides the corresponding bundled model, so retraining keeps local weights separate.
 
 ## Setup guide: Mac + iPhone
 
