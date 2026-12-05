@@ -302,6 +302,80 @@ def evaluate(data, recordings):
         print(f"\nCursor drift while clicking (Click_ recordings, should stay small): rule {rule:.0f} px, "
               f"learned {learned:.0f} px.")
 
+    matched, total = outward_flexion_signs(data)
+    if total:
+        print(f"Wrist flexion sign matched the intended direction in {matched} of {total} outward strokes "
+              f"(Up_ and Down_ recordings).")
+
+
+# ---------------- check: does the sign of wrist flexion give up or down? ----------------
+HOLD_RATE = 0.25      # rad/s; slower than this counts as holding a pose
+HOLD_MIN_S = 0.35
+TURN_RATE = 0.3       # rad/s; faster than this is part of a turn
+TURN_GAP_S = 0.15
+TURN_MIN_S = 0.08
+OUTWARD_MARGIN = 0.05  # change in unit gravity distance from the first held pose
+
+
+def held_poses(gyro, gravity):
+    """Still stretches as (start, end, mean unit gravity)."""
+    t, quiet = gyro[:, 0], np.linalg.norm(gyro[:, 1:], axis=1) < HOLD_RATE
+    poses, start = [], None
+    for index, still in enumerate(np.r_[quiet, False]):
+        if still and start is None:
+            start = index
+        elif not still and start is not None:
+            inside = (gravity[:, 0] >= t[start]) & (gravity[:, 0] <= t[index - 1])
+            if t[index - 1] - t[start] >= HOLD_MIN_S and inside.any():
+                mean = gravity[inside, 1:].mean(axis=0)
+                poses.append((t[start], t[index - 1], mean / np.linalg.norm(mean)))
+            start = None
+    return poses
+
+
+def turns(gyro):
+    """Index ranges of fast rotation, joining gaps shorter than TURN_GAP_S."""
+    t = gyro[:, 0]
+    active = np.flatnonzero(np.linalg.norm(gyro[:, 1:], axis=1) > TURN_RATE)
+    spans = []
+    for index in active:
+        if spans and t[index] - t[spans[-1][1]] <= TURN_GAP_S:
+            spans[-1][1] = index
+        else:
+            spans.append([index, index])
+    return [(first, last + 1) for first, last in spans if t[last] - t[first] >= TURN_MIN_S]
+
+
+def outward_flexion_signs(data):
+    """Count outward turns in Up_/Down_ recordings whose net wrist flexion has the intended sign.
+
+    A turn is outward when the pose held after it is further from the recording's first held pose than the
+    pose held before it. Positive pitch should mean down, as in the trackpad.
+    """
+    matched = total = 0
+    for folder in sorted(Path(data).iterdir()):
+        intended = re.match(r"(up|down)_\d", folder.name.lower())
+        if not intended or not folder.is_dir():
+            continue
+        gyro, gravity = read_watch_csv(folder, "gyroscope"), read_watch_csv(folder, "gravity")
+        poses = held_poses(gyro, gravity)
+        if not poses:
+            continue
+        neutral = poses[0][2]
+        for first, end in turns(gyro):
+            start, stop = gyro[first, 0], gyro[end - 1, 0]
+            before = [pose for pose in poses if pose[1] <= start + 0.05]
+            after = [pose for pose in poses if pose[0] >= stop - 0.05]
+            if not before or not after:
+                continue
+            if np.linalg.norm(after[0][2] - neutral) <= np.linalg.norm(before[-1][2] - neutral) + OUTWARD_MARGIN:
+                continue
+            elapsed = np.clip(np.diff(gyro[first:end + 1, 0]), 0, MAX_GAP_S)[:end - first]
+            pitch = np.sum(gyro[first:end, 2][:len(elapsed)] * elapsed)
+            total += 1
+            matched += (pitch > 0) == (intended[1] == "down")
+    return matched, total
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])

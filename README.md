@@ -91,7 +91,7 @@ The model has two parts:
 - A logistic regression reads the shape of the stroke so far and predicts the axis. Its features are each gyro axis's share of the rotation, how straight the stroke is on each axis, the stroke angle, and the peak rate.
 - Horizontal strokes follow the main rotation direction of the `Left_and_right_` strokes. Vertical strokes move at the rotation speed along the stroke's own direction. The sign of the wrist flexion decides up or down.
 
-The trainer runs a leave-one-round-out evaluation. It reports stroke accuracy, then replays every steering recording through the live trackpad in 100 ms batches with a model trained on the other rounds. For each recording it reports the share of pointer travel along the intended axis. It also replays the `Click_` recordings to report pointer drift while clicking. It saves `project/watch_motion_model.joblib`. The bundled model is in `project/models/`.
+The trainer runs a leave-one-round-out evaluation. It reports stroke accuracy, then replays every steering recording through the live trackpad in 100 ms batches with a model trained on the other rounds. For each recording it reports the share of pointer travel along the intended axis. It also replays the `Click_` recordings to report pointer drift while clicking, and counts how often the sign of wrist flexion matches the intended direction in the outward turns of the `Up_` and `Down_` recordings. It saves `project/watch_motion_model.joblib`. The bundled model is in `project/models/`.
 
 ## Setup guide: Mac + iPhone
 
