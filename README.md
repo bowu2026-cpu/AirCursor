@@ -19,6 +19,42 @@ Team: Victor Chen, Bo Wu, Sicheng Liu, Chih Yuan Tung, Shizhen Zhang
   - `B_twist` 10 double wrist twists
   - `C_nonclick` about 70 s of everyday motion (cups, typing, raising the arm, waving)
 
+## Dataset and ground truth
+
+The dataset is in this repository: [`project/watch_data/`](project/watch_data/). It holds 20 Wear OS recordings made by our team with Sensor Logger in four sessions (one on November 26 and three on November 30, 2026). Each session has five recordings:
+
+| Recording | Content | Ground truth |
+|---|---|---|
+| `Click_<n>` | repeated fist-and-release, 33 fists in total | release times in `project/watch_click_auto_labels.csv` |
+| `Up_<n>`, `Down_<n>` | vertical steering, no intended clicks | vertical (from the folder name) |
+| `Left_and_right_<n>` | horizontal steering, no intended clicks | horizontal (from the folder name) |
+| `Up_and_down_<n>` | vertical steering, no intended clicks | vertical (from the folder name) |
+
+The session number `<n>` is the same for all five recordings of a session, and the evaluations hold out whole sessions. Each folder has `WatchAccelerometer.csv` (linear acceleration), `WatchGyroscope.csv`, `WatchGravity.csv`, `WatchOrientation.csv` and `WatchTotalAcceleration.csv`, sampled at about 90–100 Hz. Every file has `time` (Unix time in nanoseconds), `seconds_elapsed` and the axis columns, `x, y, z` in m/s² or rad/s (`WatchOrientation.csv` holds a quaternion and yaw, pitch and roll).
+
+`project/watch_click_auto_labels.csv` has one row per fist, with the columns `recording,start_s,end_s,group,source`: the recording folder, the close and release times in seconds from the start of the recording, the session, and `auto`. These labels come from the automatic pulse-pair rule in `project/watch_auto_labels.py`, not from video, and can be regenerated with `python project/watch_click_model.py --auto-label --save-labels project/watch_click_auto_labels.csv`. Steering recordings contain no intended clicks, so every click detected in them counts as a false click.
+
+The release classifier in `project/models/watch_release_model.joblib` was trained on separate cue-marked recordings that are not in this repository. It is used as shipped.
+
+## Reproduce the report results
+
+```sh
+pip install -r requirements.txt
+python project/watch_click_model.py --auto-label   # held-out pair classifier (leave one session out)
+python project/eval_clicks.py                      # full system, 100 ms batches
+python project/eval_clicks.py --batch 1.0          # full system, 1 s batches
+python project/watch_motion_model.py               # steering axis model, held out by session
+```
+
+| Report result | Command | Expected output |
+|---|---|---|
+| Table 1, held-out pair classifier | `watch_click_model.py --auto-label` | 14/33 fists, 0 false clicks over 14.5 minutes |
+| Table 1, full system | `eval_clicks.py` | 16/33 fists, 1 false click in 15.2 min. Click_1 and Click_2 (firm fists): 14/18. Click_3 and Click_4 (light fists): 2/15 |
+| Table 1, 1 s pushes | `eval_clicks.py --batch 1.0` | 1/33 fists, 0 false clicks |
+| Table 2, steering | `watch_motion_model.py` | vertical share 14% → 53%, horizontal 99% → 98%, drift while clicking 1247 → 926 px |
+
+`watch_click_model.py --auto-label` and `watch_motion_model.py` also save a retrained model in `project/`, which then overrides the bundled model in `project/models/`. Delete `project/watch_click_model.joblib` and `project/watch_motion_model.json` afterwards to return to the bundled models before running `eval_clicks.py`.
+
 ## Wear OS watch
 
 Install the Python dependencies in `requirements.txt`. Keep the Wear OS watch paired with the Android phone and open Sensor Logger on both devices. In the phone app, enable **Wrist Motion**, then configure [HTTP Push](https://github.com/tszheichoi/awesome-sensor-logger/blob/main/PUSHING.md#http-push) for `http://<computer-LAN-IP>:8000/data`. The phone and computer need to be on the same local network. For responsive cursor control use a short push batch period, such as 100 ms if available.
