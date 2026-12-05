@@ -616,7 +616,8 @@ class WatchTrackpadAxis:
 class WatchTrackpad:
     """Map relative gyro angles to pointer travel, with a fixed gain for each direction."""
 
-    def __init__(self, screen_width, screen_height, gain):
+    def __init__(self, screen_width, screen_height, gain, steering=None):
+        self.steering = steering  # optional learned mapping from gyro rates to screen axes
         self.x_scale = tuple(screen_width * gain / math.radians(sweep) for sweep in WATCH_TRACKPAD_SWEEP_X)
         self.y_scale = tuple(screen_height * gain / math.radians(sweep) for sweep in WATCH_TRACKPAD_SWEEP_Y)
         self.playback = WatchMotionPlayback()
@@ -652,21 +653,26 @@ class WatchTrackpad:
                 self.brake_until = -math.inf
                 self.x = WatchTrackpadAxis()
                 self.y = WatchTrackpadAxis()
+                if self.steering is not None:
+                    self.steering.reset()
                 yield 0.0, 0.0, 0.0
                 continue
 
-            horizontal = roll - WATCH_TRACKPAD_YAW_WEIGHT * yaw
+            if self.steering is None:
+                horizontal, vertical = roll - WATCH_TRACKPAD_YAW_WEIGHT * yaw, pitch
+            else:
+                horizontal, vertical = self.steering.project(elapsed, roll, pitch, yaw)
             if self.calibration < .22:
                 if math.hypot(roll, pitch, yaw) < .18:
                     self.calibration += elapsed
                     weight = elapsed / self.calibration
                     self.bias_x += weight * (horizontal - self.bias_x)
-                    self.bias_y += weight * (pitch - self.bias_y)
+                    self.bias_y += weight * (vertical - self.bias_y)
                     yield elapsed, 0.0, 0.0
                     continue
                 self.calibration = .22
 
-            horizontal, vertical = horizontal - self.bias_x, pitch - self.bias_y
+            horizontal, vertical = horizontal - self.bias_x, vertical - self.bias_y
             if math.hypot(horizontal, vertical, yaw) < WATCH_TRACKPAD_STOP_RATE:
                 correction = -math.expm1(-elapsed / 1.2)
                 self.bias_x += correction * horizontal
@@ -818,6 +824,11 @@ def control_watch_movement(src, dry, clicker, print_click, gain, mode, hold_assi
     if mode == "trackpad":
         rotation = WatchTrackpad(SCREEN_W, SCREEN_H, gain)
         print("Gyroscope trackpad. Turn to move. Pause briefly before returning your wrist.")
+    elif mode == "learned":
+        import watch_motion_model
+
+        rotation = WatchTrackpad(SCREEN_W, SCREEN_H, gain, watch_motion_model.load())
+        print("Learned trackpad. A trained model picks the horizontal or vertical axis for each wrist turn.")
     elif mode == "stroke":
         rotation = WatchStroke(SCREEN_W, gain)
         print("Watch stroke steering. Turn outward to move; return to neutral without moving the cursor.")
@@ -833,11 +844,11 @@ def control_watch_movement(src, dry, clicker, print_click, gain, mode, hold_assi
         rotation = WatchRotation(SCREEN_W * WATCH_SCREEN_WIDTHS_PER_RADIAN * gain)
         print("Steering by wrist rotation. Stop rotating to stop the cursor.")
     print("Ctrl+C to quit.")
-    frequency = WATCH_PLAYBACK_HZ if mode in ("trackpad", "stroke", "hybrid") else POLL_HZ
+    frequency = WATCH_PLAYBACK_HZ if mode in ("trackpad", "learned", "stroke", "hybrid") else POLL_HZ
     last = time.monotonic()
     while True:
         start = time.monotonic()
-        if mode == "trackpad":
+        if mode in ("trackpad", "learned"):
             samples = src.read_rotation()
             dx, dy = rotation.advance(samples, start - last, src.read_steering_acceleration() if clicker else ())
         elif mode == "stroke":
@@ -855,7 +866,7 @@ def control_watch_movement(src, dry, clicker, print_click, gain, mode, hold_assi
         last = start
         carry_x += dx
         carry_y += dy
-        if mode in ("trackpad", "stroke") and mouse:
+        if mode in ("trackpad", "learned", "stroke") and mouse:
             # CoreGraphics accepts fractional coordinates. Accumulate very small steps
             # to avoid posting events for sensor noise below visible movement.
             mx, my = (carry_x, carry_y) if math.hypot(carry_x, carry_y) >= 0.125 else (0, 0)
@@ -992,7 +1003,8 @@ def main():
     ap.add_argument("--port", type=int, default=8000, help="HTTP Push listen port")
     ap.add_argument("--calibration", help="path to the calibration JSON")
     ap.add_argument("--dead-zone", type=float, help="tilt dead zone in degrees (default: 4)")
-    ap.add_argument("--watch-steering", choices=("trackpad", "stroke", "hybrid", "continuous", "rotation", "tilt"),
+    ap.add_argument("--watch-steering",
+                    choices=("trackpad", "learned", "stroke", "hybrid", "continuous", "rotation", "tilt"),
                     help="watch cursor mapping (default: trackpad; saved calibration uses tilt)")
     ap.add_argument("--watch-gain", type=float, default=1.0,
                     help="sensitivity multiplier for watch steering (default: 1.0)")
@@ -1033,7 +1045,7 @@ def main():
             src = ws.WatchLiveSource(args.listen, args.port)
         else:
             src = LiveSource(args.url)
-        wait_for_data(src, watch, gyro_only=watch_movement and steering == "trackpad" and not args.show)
+        wait_for_data(src, watch, gyro_only=watch_movement and steering in ("trackpad", "learned") and not args.show)
         if args.show:
             show_angles(src)
         if watch_movement:

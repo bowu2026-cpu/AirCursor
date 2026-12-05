@@ -10,6 +10,7 @@ Team: Victor Chen, Bo Wu, Sicheng Liu, Chih Yuan Tung, Shizhen Zhang
 - `project/air_cursor_windows.py` / `project/air_cursor_mac.py` control the cursor continuously from calibrated tilt. The watch uses a fist-and-release click, and the phone prototype uses a double twist.
 - `project/watch_data/` contains 20 original Wear OS recordings with five watch sensor channels per recording. `project/watch_source.py` reads these Sensor Logger CSVs and live HTTP Push data.
 - `project/watch_click_model.py` trains the fist-and-release detector on labelled watch intervals. `project/click_model.py` trains the original phone model.
+- `project/watch_motion_model.py` trains the steering axis model for `--watch-steering learned` from the labelled steering recordings.
 - `project/save_recording.py` saves the current phyphox recording into `project/data/<name>/`
 - `project/phyphox_stream.py` prints live accelerometer and gyroscope values from phyphox
 - `project/sensorlogger_receiver.py` receives Sensor Logger HTTP push data (for testing Apple Watch streaming)
@@ -33,6 +34,8 @@ When click detection is enabled, a sharp jolt can briefly block movement from st
 During a mostly horizontal or vertical stroke, the controller reduces smaller movements on the other axis. A deliberate diagonal still uses both axes at the normal gain.
 
 `--watch-steering stroke` selects the older watch orientation mapping. `--watch-steering hybrid` uses bidirectional gyroscope movement with a gain that increases for quick turns. The optional `--watch-hold-assist` selects hybrid steering and adds movement while holding a turn of about 18° or more. `--watch-steering rotation` selects unbuffered relative steering. `--watch-steering continuous` keeps moving while holding a turn outside the dead zone.
+
+`--watch-steering learned` uses the same trackpad with a trained steering model (see [Train the steering model](#train-the-steering-model)). For each wrist turn, the model chooses horizontal or vertical movement and moves the pointer only on that axis.
 
 On Mac, `--watch-steering tilt` selects the previous tilt-to-speed mode, which is also the mode used by `project/air_cursor_windows.py`. In tilt mode, holding a tilt keeps the cursor moving, and returning the watch to level stops it. Its default dead zone is 4° and can be tuned with `--dead-zone`.
 
@@ -74,6 +77,21 @@ python3 project/watch_click_model.py --labels /path/to/fist-labels.csv
 The independently timed mode trains on windows around the supplied releases, steering, and the period before each release. Name additional background recordings `Nonclick_...`. Both modes save `project/watch_click_model.joblib` for the watch controller.
 
 The branch ships both trained Wear OS classifiers in `project/models/`. The release classifier uses cue-marked recordings and can trigger early on high-confidence releases. Both classifiers share a one-second cooldown. A model placed directly in `project/` overrides the corresponding bundled model, so retraining keeps local weights separate.
+
+### Train the steering model
+
+```sh
+python3 project/watch_motion_model.py
+```
+
+The rule-based trackpad maps wrist roll to horizontal movement and wrist flexion to vertical movement. In the `Up_` and `Down_` recordings, the wrist mostly rolled and flexed only slightly, so replaying them through the trackpad moves the pointer mostly sideways. The steering model learns the axis from the recording labels instead. `Left_and_right_` recordings are horizontal. `Up_`, `Down_` and `Up_and_down_` recordings are vertical.
+
+The model has two parts:
+
+- A logistic regression reads the shape of the stroke so far and predicts the axis. Its features are each gyro axis's share of the rotation, how straight the stroke is on each axis, the stroke angle, and the peak rate.
+- Horizontal strokes follow the main rotation direction of the `Left_and_right_` strokes. Vertical strokes move at the rotation speed along the stroke's own direction. The sign of the wrist flexion decides up or down.
+
+The trainer runs a leave-one-round-out evaluation. It reports stroke accuracy, then replays every steering recording through the live trackpad in 100 ms batches with a model trained on the other rounds. For each recording it reports the share of pointer travel along the intended axis. It also replays the `Click_` recordings to report pointer drift while clicking. It saves `project/watch_motion_model.joblib`. The bundled model is in `project/models/`.
 
 ## Setup guide: Mac + iPhone
 
