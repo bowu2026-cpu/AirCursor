@@ -34,7 +34,7 @@ The session number `<n>` is the same for all five recordings of a session, and t
 
 `project/watch_click_auto_labels.csv` has one row per fist, with the columns `recording,start_s,end_s,group,source`: the recording folder, the close and release times in seconds from the start of the recording, the session, and `auto`. These labels come from the automatic pulse-pair rule in `project/watch_auto_labels.py`, not from video, and can be regenerated with `python project/watch_click_model.py --auto-label --save-labels project/watch_click_auto_labels.csv`. Steering recordings contain no intended clicks, so every click detected in them counts as a false click.
 
-The release classifier in `project/models/watch_release_model.joblib` was trained on separate cue-marked recordings that are not in this repository. It is used as shipped.
+The release classifier is trained on a separate live capture, [`project/watch_trials/click-cued-12/`](project/watch_trials/README.md): 12 fist releases made on a timed cue. `release-labels.csv` gives, for each cue, the release time taken as the acceleration peak after the cue (inferred from the cue and the signal, not from video). Non-click windows come from the same capture and from the steering recordings of sessions 1–3 in `project/watch_data/`; session 4 is not used. `python project/train_watch_release.py` rebuilds exactly the bundled `project/models/watch_release_model.joblib`. Because its negatives include steering from sessions 1–3, the full-system replay in `eval_clicks.py` is not held out.
 
 ## Reproduce the report results
 
@@ -44,6 +44,7 @@ python project/watch_click_model.py --auto-label   # held-out pair classifier (l
 python project/eval_clicks.py                      # full system, 100 ms batches
 python project/eval_clicks.py --batch 1.0          # full system, 1 s batches
 python project/watch_motion_model.py               # steering axis model, held out by session
+python project/train_watch_release.py              # rebuild the release classifier
 ```
 
 | Report result | Command | Expected output |
@@ -51,9 +52,10 @@ python project/watch_motion_model.py               # steering axis model, held o
 | Table 1, held-out pair classifier | `watch_click_model.py --auto-label` | 14/33 fists, 0 false clicks over 14.5 minutes |
 | Table 1, full system | `eval_clicks.py` | 16/33 fists, 1 false click in 15.2 min. Click_1 and Click_2 (firm fists): 14/18. Click_3 and Click_4 (light fists): 2/15 |
 | Table 1, 1 s pushes | `eval_clicks.py --batch 1.0` | 1/33 fists, 0 false clicks |
-| Table 2, steering | `watch_motion_model.py` | vertical share 14% → 53%, horizontal 99% → 98%, drift while clicking 1247 → 926 px |
+| Table 2, steering | `watch_motion_model.py` | vertical share 14% → 53%, horizontal 99% → 98%, drift while clicking 1247 → 926 px, wrist flexion sign correct in 38 of 39 outward strokes |
+| Release classifier (Model 2) | `train_watch_release.py` | 12 cue-labelled releases and 940 negatives; same coefficients as the bundled model |
 
-`watch_click_model.py --auto-label` and `watch_motion_model.py` also save a retrained model in `project/`, which then overrides the bundled model in `project/models/`. Delete `project/watch_click_model.joblib` and `project/watch_motion_model.json` afterwards to return to the bundled models before running `eval_clicks.py`.
+`watch_click_model.py --auto-label` and `watch_motion_model.py` also save a retrained model in `project/`, which then overrides the bundled model in `project/models/`. So do `train_watch_release.py` (`project/watch_release_model.joblib`). Delete `project/watch_click_model.joblib`, `project/watch_motion_model.json` and `project/watch_release_model.joblib` afterwards to return to the bundled models before running `eval_clicks.py`.
 
 ## Wear OS watch
 
@@ -114,6 +116,8 @@ The independently timed mode trains on windows around the supplied releases, ste
 
 The branch ships both trained Wear OS classifiers in `project/models/`. The release classifier uses cue-marked recordings and can trigger early on high-confidence releases. Both classifiers share a one-second cooldown. A model placed directly in `project/` overrides the corresponding bundled model, so retraining keeps local weights separate.
 
+The [Wear OS live trials](project/watch_trials/README.md) include the raw packet capture, cue log, and derived labels used to train the release classifier. Run `python3 project/train_watch_release.py` from the repository root to rebuild it.
+
 ### Train the steering model
 
 ```sh
@@ -127,7 +131,7 @@ The model has two parts:
 - A logistic regression reads the shape of the stroke so far and predicts the axis. Its features are each gyro axis's share of the rotation, how straight the stroke is on each axis, the stroke angle, and the peak rate.
 - Horizontal strokes follow the main rotation direction of the `Left_and_right_` strokes. Vertical strokes move at the rotation speed along the stroke's own direction. The sign of the wrist flexion decides up or down.
 
-The trainer runs a leave-one-round-out evaluation. It reports stroke accuracy, then replays every steering recording through the live trackpad in 100 ms batches with a model trained on the other rounds. For each recording it reports the share of pointer travel along the intended axis. It also replays the `Click_` recordings to report pointer drift while clicking. It saves `project/watch_motion_model.joblib`. The bundled model is in `project/models/`.
+The trainer runs a leave-one-round-out evaluation. It reports stroke accuracy, then replays every steering recording through the live trackpad in 100 ms batches with a model trained on the other rounds. For each recording it reports the share of pointer travel along the intended axis. It also replays the `Click_` recordings to report pointer drift while clicking, and counts how often the sign of wrist flexion matches the intended direction in the outward turns of the `Up_` and `Down_` recordings. It saves `project/watch_motion_model.joblib`. The bundled model is in `project/models/`.
 
 ## Setup guide: Mac + iPhone
 

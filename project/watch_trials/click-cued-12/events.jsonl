@@ -1,0 +1,49 @@
+{"name": "ready", "time": 1796083292762266000}
+{"name": "background_start", "time": 1796083295774226000}
+{"name": "background_end", "time": 1796083307788993000, "ticks": 482, "missing": 0}
+{"name": "close", "time": 1796083310808295000, "trial": 1}
+{"name": "release", "time": 1796083311687445000, "trial": 1}
+{"name": "trial_end", "time": 1796083314051717000, "trial": 1, "ticks": 128, "missing": 0}
+{"name": "close", "time": 1796083314051895000, "trial": 2}
+{"name": "release", "time": 1796083314921754000, "trial": 2}
+{"name": "detected", "time": 1796083316157852000, "block": 2, "score": 0.9999529824704987}
+{"name": "trial_end", "time": 1796083317281535000, "trial": 2, "ticks": 128, "missing": 0}
+{"name": "close", "time": 1796083317281666000, "trial": 3}
+{"name": "release", "time": 1796083318156382000, "trial": 3}
+{"name": "detected", "time": 1796083319146914000, "block": 3, "score": 0.9981296118601258}
+{"name": "trial_end", "time": 1796083320522029000, "trial": 3, "ticks": 129, "missing": 11}
+{"name": "close", "time": 1796083320522178000, "trial": 4}
+{"name": "release", "time": 1796083321393313000, "trial": 4}
+{"name": "detected", "time": 1796083322590003000, "block": 4, "score": 0.9996998321112112}
+{"name": "trial_end", "time": 1796083323770168000, "trial": 4, "ticks": 127, "missing": 0}
+{"name": "close", "time": 1796083323770330000, "trial": 5}
+{"name": "release", "time": 1796083324634654000, "trial": 5}
+{"name": "trial_end", "time": 1796083326998272000, "trial": 5, "ticks": 128, "missing": 0}
+{"name": "close", "time": 1796083326998444000, "trial": 6}
+{"name": "release", "time": 1796083327876902000, "trial": 6}
+{"name": "detected", "time": 1796083328810749000, "block": 6, "score": 0.9996531822130273}
+{"name": "trial_end", "time": 1796083330246403000, "trial": 6, "ticks": 127, "missing": 0}
+{"name": "close", "time": 1796083330246515000, "trial": 7}
+{"name": "release", "time": 1796083331118625000, "trial": 7}
+{"name": "trial_end", "time": 1796083333490027000, "trial": 7, "ticks": 127, "missing": 0}
+{"name": "close", "time": 1796083333490213000, "trial": 8}
+{"name": "release", "time": 1796083334352043000, "trial": 8}
+{"name": "detected", "time": 1796083335123706000, "block": 8, "score": 0.9960082017935039}
+{"name": "trial_end", "time": 1796083336727969000, "trial": 8, "ticks": 127, "missing": 0}
+{"name": "close", "time": 1796083336728153000, "trial": 9}
+{"name": "release", "time": 1796083337596976000, "trial": 9}
+{"name": "detected", "time": 1796083338266395000, "block": 9, "score": 0.9988755548882168}
+{"name": "trial_end", "time": 1796083339956646000, "trial": 9, "ticks": 128, "missing": 0}
+{"name": "close", "time": 1796083339956808000, "trial": 10}
+{"name": "release", "time": 1796083340818400000, "trial": 10}
+{"name": "detected", "time": 1796083341688837000, "block": 10, "score": 0.9979651955747129}
+{"name": "trial_end", "time": 1796083343198106000, "trial": 10, "ticks": 128, "missing": 0}
+{"name": "close", "time": 1796083343198288000, "trial": 11}
+{"name": "release", "time": 1796083344071875000, "trial": 11}
+{"name": "detected", "time": 1796083344893471000, "block": 11, "score": 0.999915050245035}
+{"name": "trial_end", "time": 1796083346442591000, "trial": 11, "ticks": 127, "missing": 0}
+{"name": "close", "time": 1796083346442704000, "trial": 12}
+{"name": "release", "time": 1796083347309532000, "trial": 12}
+{"name": "detected", "time": 1796083348220627000, "block": 12, "score": 0.9998798969429868}
+{"name": "trial_end", "time": 1796083349671670000, "trial": 12, "ticks": 126, "missing": 0}
+{"name": "complete", "time": 1796083349671836000}
