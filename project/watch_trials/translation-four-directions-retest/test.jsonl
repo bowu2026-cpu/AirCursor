@@ -1,0 +1,363 @@
+{"name": "start", "time": 1796087482389313000, "screen_width": 1470, "screen_height": 956}
+{"name": "stage_start", "time": 1796087482389588000, "trial": 0, "phase": "rest"}
+{"name": "stage_end", "time": 1796087485392793000, "trial": 0, "phase": "rest", "samples": [269, 273, 264], "calibrated": true}
+{"name": "cue", "time": 1796087485393016000, "trial": 1, "direction": "\u53f3"}
+{"name": "stage_start", "time": 1796087485400694000, "trial": 1, "phase": "out"}
+{"name": "motion", "time": 1796087486823235000, "trial": 1, "phase": "out", "dx": 0.0, "dy": -0.7998608987281927}
+{"name": "motion", "time": 1796087486833421000, "trial": 1, "phase": "out", "dx": 0.0, "dy": -2.1462268291342417}
+{"name": "motion", "time": 1796087486843825000, "trial": 1, "phase": "out", "dx": 0.0, "dy": -2.4990137185447105}
+{"name": "motion", "time": 1796087486854321000, "trial": 1, "phase": "out", "dx": 0.0, "dy": -1.39673021617873}
+{"name": "stage_end", "time": 1796087487508700000, "trial": 1, "phase": "out", "samples": [184, 186, 161], "calibrated": true}
+{"name": "stage_start", "time": 1796087487515044000, "trial": 1, "phase": "return"}
+{"name": "stage_end", "time": 1796087489517204000, "trial": 1, "phase": "return", "samples": [150, 154, 148], "calibrated": true}
+{"name": "cue", "time": 1796087489517949000, "trial": 2, "direction": "\u5de6"}
+{"name": "stage_start", "time": 1796087489521640000, "trial": 2, "phase": "out"}
+{"name": "motion", "time": 1796087490496905000, "trial": 2, "phase": "out", "dx": 0.0, "dy": -1.5155370205099532}
+{"name": "motion", "time": 1796087490506279000, "trial": 2, "phase": "out", "dx": 0.0, "dy": -2.170925090887714}
+{"name": "motion", "time": 1796087490516624000, "trial": 2, "phase": "out", "dx": 0.0, "dy": -2.557848546457564}
+{"name": "motion", "time": 1796087490526185000, "trial": 2, "phase": "out", "dx": 0.0, "dy": -0.9905154547780475}
+{"name": "motion", "time": 1796087491291942000, "trial": 2, "phase": "out", "dx": -1.7975096338998051, "dy": 0.0}
+{"name": "motion", "time": 1796087491302340000, "trial": 2, "phase": "out", "dx": -3.0232823690623167, "dy": 0.0}
+{"name": "motion", "time": 1796087491312772000, "trial": 2, "phase": "out", "dx": -3.3429746069686326, "dy": 0.0}
+{"name": "motion", "time": 1796087491322631000, "trial": 2, "phase": "out", "dx": -3.3849975412784508, "dy": 0.0}
+{"name": "motion", "time": 1796087491333001000, "trial": 2, "phase": "out", "dx": -3.893739420897352, "dy": 0.0}
+{"name": "motion", "time": 1796087491343443000, "trial": 2, "phase": "out", "dx": -3.990056139025491, "dy": 0.0}
+{"name": "motion", "time": 1796087491352998000, "trial": 2, "phase": "out", "dx": -3.9013663465139476, "dy": 0.0}
+{"name": "motion", "time": 1796087491364288000, "trial": 2, "phase": "out", "dx": -4.768766395497799, "dy": 0.0}
+{"name": "motion", "time": 1796087491374600000, "trial": 2, "phase": "out", "dx": -4.592168610570518, "dy": 0.0}
+{"name": "motion", "time": 1796087491384631000, "trial": 2, "phase": "out", "dx": -4.5383423801171485, "dy": 0.0}
+{"name": "motion", "time": 1796087491395036000, "trial": 2, "phase": "out", "dx": -4.740329210823575, "dy": 0.0}
+{"name": "motion", "time": 1796087491403731000, "trial": 2, "phase": "out", "dx": -3.903702229042201, "dy": 0.0}
+{"name": "motion", "time": 1796087491414078000, "trial": 2, "phase": "out", "dx": -4.691820779381572, "dy": 0.0}
+{"name": "motion", "time": 1796087491424450000, "trial": 2, "phase": "out", "dx": -4.585979036145053, "dy": 0.0}
+{"name": "motion", "time": 1796087491434870000, "trial": 2, "phase": "out", "dx": -4.56962510107386, "dy": 0.0}
+{"name": "motion", "time": 1796087491445319000, "trial": 2, "phase": "out", "dx": -4.567780828637984, "dy": 0.0}
+{"name": "motion", "time": 1796087491455712000, "trial": 2, "phase": "out", "dx": -4.555145313113794, "dy": 0.0}
+{"name": "motion", "time": 1796087491466115000, "trial": 2, "phase": "out", "dx": -4.55865386539061, "dy": 0.0}
+{"name": "motion", "time": 1796087491476561000, "trial": 2, "phase": "out", "dx": -4.596341714764594, "dy": 0.0}
+{"name": "motion", "time": 1796087491486964000, "trial": 2, "phase": "out", "dx": -4.643265053536769, "dy": 0.0}
+{"name": "motion", "time": 1796087491497377000, "trial": 2, "phase": "out", "dx": -4.661007944623401, "dy": 0.0}
+{"name": "motion", "time": 1796087491506536000, "trial": 2, "phase": "out", "dx": -4.064597028710918, "dy": 0.0}
+{"name": "motion", "time": 1796087491515976000, "trial": 2, "phase": "out", "dx": -0.6596088631309631, "dy": 0.0}
+{"name": "motion", "time": 1796087491594037000, "trial": 2, "phase": "out", "dx": -0.5985554031908626, "dy": 0.0}
+{"name": "motion", "time": 1796087491603979000, "trial": 2, "phase": "out", "dx": -3.6771454835555724, "dy": 0.0}
+{"name": "motion", "time": 1796087491614384000, "trial": 2, "phase": "out", "dx": -3.7482846815891104, "dy": 0.0}
+{"name": "stage_end", "time": 1796087491624778000, "trial": 2, "phase": "out", "samples": [188, 193, 186], "calibrated": true}
+{"name": "stage_start", "time": 1796087491631701000, "trial": 2, "phase": "return"}
+{"name": "motion", "time": 1796087491632136000, "trial": 2, "phase": "return", "dx": -5.803857034781475, "dy": 0.0}
+{"name": "motion", "time": 1796087491641208000, "trial": 2, "phase": "return", "dx": -3.106873199980816, "dy": 0.0}
+{"name": "motion", "time": 1796087491651614000, "trial": 2, "phase": "return", "dx": -3.427458876475436, "dy": 0.0}
+{"name": "motion", "time": 1796087491661968000, "trial": 2, "phase": "return", "dx": -2.0634638583761165, "dy": 0.0}
+{"name": "stage_end", "time": 1796087493636105000, "trial": 2, "phase": "return", "samples": [163, 166, 153], "calibrated": true}
+{"name": "cue", "time": 1796087493636326000, "trial": 3, "direction": "\u4e0a"}
+{"name": "stage_start", "time": 1796087493641689000, "trial": 3, "phase": "out"}
+{"name": "motion", "time": 1796087494842524000, "trial": 3, "phase": "out", "dx": -2.38538802940403, "dy": 0.0}
+{"name": "motion", "time": 1796087494851874000, "trial": 3, "phase": "out", "dx": -3.2362684052959856, "dy": 0.0}
+{"name": "motion", "time": 1796087494862236000, "trial": 3, "phase": "out", "dx": -4.040908467804867, "dy": 0.0}
+{"name": "motion", "time": 1796087494872696000, "trial": 3, "phase": "out", "dx": -4.300816908569301, "dy": 0.0}
+{"name": "motion", "time": 1796087494883068000, "trial": 3, "phase": "out", "dx": -4.541679609133691, "dy": 0.0}
+{"name": "motion", "time": 1796087494893507000, "trial": 3, "phase": "out", "dx": -4.944081903306069, "dy": 0.0}
+{"name": "motion", "time": 1796087494903654000, "trial": 3, "phase": "out", "dx": -5.180987164503652, "dy": 0.0}
+{"name": "motion", "time": 1796087494913935000, "trial": 3, "phase": "out", "dx": -5.834483493913294, "dy": 0.0}
+{"name": "motion", "time": 1796087494923031000, "trial": 3, "phase": "out", "dx": -5.528310890348174, "dy": 0.0}
+{"name": "motion", "time": 1796087494932869000, "trial": 3, "phase": "out", "dx": -6.449480597120864, "dy": 0.0}
+{"name": "motion", "time": 1796087494943355000, "trial": 3, "phase": "out", "dx": -7.650244897563401, "dy": 0.0}
+{"name": "motion", "time": 1796087494952552000, "trial": 3, "phase": "out", "dx": -7.0219376443439225, "dy": 0.0}
+{"name": "motion", "time": 1796087494962975000, "trial": 3, "phase": "out", "dx": -8.259902580516702, "dy": 0.0}
+{"name": "motion", "time": 1796087494971713000, "trial": 3, "phase": "out", "dx": -7.326509114440702, "dy": 0.0}
+{"name": "motion", "time": 1796087494981753000, "trial": 3, "phase": "out", "dx": -8.879830275545205, "dy": 0.0}
+{"name": "motion", "time": 1796087494991573000, "trial": 3, "phase": "out", "dx": -9.096029635712778, "dy": 0.0}
+{"name": "motion", "time": 1796087495001177000, "trial": 3, "phase": "out", "dx": -9.376731388311097, "dy": 0.7678639062598783}
+{"name": "motion", "time": 1796087495012471000, "trial": 3, "phase": "out", "dx": -11.325576540112817, "dy": 1.8529643883689861}
+{"name": "motion", "time": 1796087495022534000, "trial": 3, "phase": "out", "dx": -10.735502725972722, "dy": 1.9043633142650354}
+{"name": "motion", "time": 1796087495031034000, "trial": 3, "phase": "out", "dx": -9.23642911814115, "dy": 1.7704080487448808}
+{"name": "motion", "time": 1796087495041106000, "trial": 3, "phase": "out", "dx": -11.242742577332603, "dy": 2.284182578578176}
+{"name": "motion", "time": 1796087495051506000, "trial": 3, "phase": "out", "dx": -11.987712947941604, "dy": 2.4922329192048625}
+{"name": "motion", "time": 1796087495061884000, "trial": 3, "phase": "out", "dx": -12.136133661416219, "dy": 2.5176409559289024}
+{"name": "motion", "time": 1796087495071776000, "trial": 3, "phase": "out", "dx": -11.757719851687881, "dy": 2.4292087416056924}
+{"name": "motion", "time": 1796087495082167000, "trial": 3, "phase": "out", "dx": -12.579991880432882, "dy": 2.5744847072590007}
+{"name": "motion", "time": 1796087495092035000, "trial": 3, "phase": "out", "dx": -11.913168075827409, "dy": 2.343390803616277}
+{"name": "motion", "time": 1796087495101174000, "trial": 3, "phase": "out", "dx": -11.049496757091664, "dy": 1.944331770648474}
+{"name": "motion", "time": 1796087495110047000, "trial": 3, "phase": "out", "dx": -10.548150121123236, "dy": 1.5181423113572758}
+{"name": "motion", "time": 1796087495120512000, "trial": 3, "phase": "out", "dx": -12.0514835513216, "dy": 1.2125605167335765}
+{"name": "motion", "time": 1796087495131205000, "trial": 3, "phase": "out", "dx": -6.998000957010378, "dy": 0.0}
+{"name": "motion", "time": 1796087495139876000, "trial": 3, "phase": "out", "dx": -5.232011035196094, "dy": 0.0}
+{"name": "motion", "time": 1796087495148739000, "trial": 3, "phase": "out", "dx": -4.530349908710921, "dy": 0.0}
+{"name": "motion", "time": 1796087495159217000, "trial": 3, "phase": "out", "dx": -4.382567733940417, "dy": 0.0}
+{"name": "motion", "time": 1796087495169125000, "trial": 3, "phase": "out", "dx": -3.3004167900580086, "dy": 0.0}
+{"name": "motion", "time": 1796087495179537000, "trial": 3, "phase": "out", "dx": -2.632656456117858, "dy": 0.0}
+{"name": "motion", "time": 1796087495188915000, "trial": 3, "phase": "out", "dx": -1.5616092832112274, "dy": 0.0}
+{"name": "motion", "time": 1796087495199277000, "trial": 3, "phase": "out", "dx": -1.0906089797962388, "dy": 0.0}
+{"name": "motion", "time": 1796087495208791000, "trial": 3, "phase": "out", "dx": -0.7672967794599903, "dy": 0.0}
+{"name": "motion", "time": 1796087495218387000, "trial": 3, "phase": "out", "dx": -0.3992323460378727, "dy": 0.0}
+{"name": "motion", "time": 1796087495228694000, "trial": 3, "phase": "out", "dx": -0.2924097484015856, "dy": 0.0}
+{"name": "motion", "time": 1796087495238944000, "trial": 3, "phase": "out", "dx": -0.10775269988766847, "dy": 0.0}
+{"name": "motion", "time": 1796087495249308000, "trial": 3, "phase": "out", "dx": -0.01705739154933809, "dy": 0.0}
+{"name": "stage_end", "time": 1796087495751057000, "trial": 3, "phase": "out", "samples": [182, 183, 179], "calibrated": true}
+{"name": "stage_start", "time": 1796087495757306000, "trial": 3, "phase": "return"}
+{"name": "motion", "time": 1796087496621368000, "trial": 3, "phase": "return", "dx": -1.1536396866019374, "dy": 0.0}
+{"name": "motion", "time": 1796087496631753000, "trial": 3, "phase": "return", "dx": -4.481191401061903, "dy": 0.0}
+{"name": "motion", "time": 1796087497183231000, "trial": 3, "phase": "return", "dx": -3.7535961566695617, "dy": 0.0}
+{"name": "motion", "time": 1796087497193871000, "trial": 3, "phase": "return", "dx": -5.1444480891804325, "dy": 0.0}
+{"name": "motion", "time": 1796087497203878000, "trial": 3, "phase": "return", "dx": -5.416013338046555, "dy": 0.0}
+{"name": "motion", "time": 1796087497213278000, "trial": 3, "phase": "return", "dx": -5.271646383911992, "dy": 0.0}
+{"name": "motion", "time": 1796087497223704000, "trial": 3, "phase": "return", "dx": -6.017488233267429, "dy": 0.0}
+{"name": "motion", "time": 1796087497232317000, "trial": 3, "phase": "return", "dx": -5.059195245523794, "dy": 0.0}
+{"name": "motion", "time": 1796087497242264000, "trial": 3, "phase": "return", "dx": -5.828820972839148, "dy": 0.0}
+{"name": "motion", "time": 1796087497251841000, "trial": 3, "phase": "return", "dx": -5.615708533548412, "dy": 0.0}
+{"name": "motion", "time": 1796087497262244000, "trial": 3, "phase": "return", "dx": -6.083949112259255, "dy": 0.0}
+{"name": "motion", "time": 1796087497271597000, "trial": 3, "phase": "return", "dx": -5.407798942965428, "dy": 0.0}
+{"name": "motion", "time": 1796087497281554000, "trial": 3, "phase": "return", "dx": -5.714880816536331, "dy": 0.0}
+{"name": "motion", "time": 1796087497290556000, "trial": 3, "phase": "return", "dx": -5.1121657625818635, "dy": 0.0}
+{"name": "motion", "time": 1796087497300030000, "trial": 3, "phase": "return", "dx": -5.2402881319362296, "dy": 0.0}
+{"name": "motion", "time": 1796087497310361000, "trial": 3, "phase": "return", "dx": -5.719248849702982, "dy": 0.0}
+{"name": "motion", "time": 1796087497320786000, "trial": 3, "phase": "return", "dx": -5.6277407659129075, "dy": 0.0}
+{"name": "motion", "time": 1796087497331202000, "trial": 3, "phase": "return", "dx": -5.531609805703194, "dy": 0.0}
+{"name": "motion", "time": 1796087497341625000, "trial": 3, "phase": "return", "dx": -5.438005171961043, "dy": 0.0}
+{"name": "motion", "time": 1796087497352075000, "trial": 3, "phase": "return", "dx": -5.2972652373366245, "dy": 0.0}
+{"name": "motion", "time": 1796087497362483000, "trial": 3, "phase": "return", "dx": -5.230026885239981, "dy": 0.0}
+{"name": "motion", "time": 1796087497371370000, "trial": 3, "phase": "return", "dx": -4.424189312153212, "dy": 0.0}
+{"name": "motion", "time": 1796087497381710000, "trial": 3, "phase": "return", "dx": -5.080043782696327, "dy": 0.0}
+{"name": "motion", "time": 1796087497391146000, "trial": 3, "phase": "return", "dx": -4.55998638302551, "dy": 0.0}
+{"name": "motion", "time": 1796087497401442000, "trial": 3, "phase": "return", "dx": -2.3098535370624567, "dy": 0.0}
+{"name": "stage_end", "time": 1796087497760213000, "trial": 3, "phase": "return", "samples": [182, 185, 181], "calibrated": true}
+{"name": "cue", "time": 1796087497760489000, "trial": 4, "direction": "\u4e0b"}
+{"name": "stage_start", "time": 1796087497767528000, "trial": 4, "phase": "out"}
+{"name": "motion", "time": 1796087498666171000, "trial": 4, "phase": "out", "dx": 0.0, "dy": -1.1165220699702822}
+{"name": "motion", "time": 1796087498675214000, "trial": 4, "phase": "out", "dx": 0.0, "dy": -2.105457201635941}
+{"name": "motion", "time": 1796087498685598000, "trial": 4, "phase": "out", "dx": 0.0, "dy": -2.7538875268969116}
+{"name": "motion", "time": 1796087498696010000, "trial": 4, "phase": "out", "dx": -2.402838172181933, "dy": -2.999399123995282}
+{"name": "motion", "time": 1796087498706054000, "trial": 4, "phase": "out", "dx": -5.941998956168181, "dy": -3.0388814796790253}
+{"name": "motion", "time": 1796087498716518000, "trial": 4, "phase": "out", "dx": -7.29371303238462, "dy": -3.2335076029977947}
+{"name": "motion", "time": 1796087498726898000, "trial": 4, "phase": "out", "dx": -7.776622558753568, "dy": -3.2260305626733183}
+{"name": "motion", "time": 1796087498737307000, "trial": 4, "phase": "out", "dx": -3.481641602695104, "dy": -1.3701261632761566}
+{"name": "motion", "time": 1796087498927448000, "trial": 4, "phase": "out", "dx": 2.459275335171536, "dy": 0.0}
+{"name": "motion", "time": 1796087498937842000, "trial": 4, "phase": "out", "dx": 5.366130837289134, "dy": 0.8606188994932369}
+{"name": "motion", "time": 1796087498948513000, "trial": 4, "phase": "out", "dx": 15.310731121634639, "dy": 4.656305860961783}
+{"name": "motion", "time": 1796087498958496000, "trial": 4, "phase": "out", "dx": 15.75282527305972, "dy": 4.757245031005954}
+{"name": "motion", "time": 1796087498968410000, "trial": 4, "phase": "out", "dx": 15.863564309024614, "dy": 4.766192049325905}
+{"name": "motion", "time": 1796087498978836000, "trial": 4, "phase": "out", "dx": 17.274757803218, "dy": 5.19102048986133}
+{"name": "motion", "time": 1796087498989265000, "trial": 4, "phase": "out", "dx": 17.82742076836967, "dy": 5.3907629874542735}
+{"name": "motion", "time": 1796087498998791000, "trial": 4, "phase": "out", "dx": 16.70380854094706, "dy": 5.10373192455999}
+{"name": "motion", "time": 1796087499009229000, "trial": 4, "phase": "out", "dx": 19.06182478119748, "dy": 5.935964141995686}
+{"name": "motion", "time": 1796087499019447000, "trial": 4, "phase": "out", "dx": 18.94994211041393, "dy": 5.948947457494062}
+{"name": "motion", "time": 1796087499029848000, "trial": 4, "phase": "out", "dx": 19.347358585350484, "dy": 6.0737082464381515}
+{"name": "motion", "time": 1796087499040094000, "trial": 4, "phase": "out", "dx": 19.212012150276994, "dy": 6.049808686341177}
+{"name": "motion", "time": 1796087499049549000, "trial": 4, "phase": "out", "dx": 4.907632593479905, "dy": 1.5471852631245608}
+{"name": "motion", "time": 1796087499289159000, "trial": 4, "phase": "out", "dx": -0.6583897221356783, "dy": 0.0}
+{"name": "motion", "time": 1796087499298865000, "trial": 4, "phase": "out", "dx": -3.5214470141492664, "dy": 0.0}
+{"name": "motion", "time": 1796087499309282000, "trial": 4, "phase": "out", "dx": -3.777893566560941, "dy": 0.0}
+{"name": "motion", "time": 1796087499317648000, "trial": 4, "phase": "out", "dx": -3.052133356931086, "dy": 0.0}
+{"name": "motion", "time": 1796087499328084000, "trial": 4, "phase": "out", "dx": -4.052594467916543, "dy": 0.0}
+{"name": "motion", "time": 1796087499337875000, "trial": 4, "phase": "out", "dx": -3.9641114392398586, "dy": 0.0}
+{"name": "motion", "time": 1796087499348273000, "trial": 4, "phase": "out", "dx": -4.338799714633476, "dy": 0.0}
+{"name": "motion", "time": 1796087499358714000, "trial": 4, "phase": "out", "dx": -4.4294644452625285, "dy": 0.0}
+{"name": "motion", "time": 1796087499367596000, "trial": 4, "phase": "out", "dx": -3.841114682295421, "dy": 0.0}
+{"name": "motion", "time": 1796087499378197000, "trial": 4, "phase": "out", "dx": -4.555154321158494, "dy": 0.0}
+{"name": "motion", "time": 1796087499388441000, "trial": 4, "phase": "out", "dx": -4.587184057440428, "dy": 0.0}
+{"name": "motion", "time": 1796087499398857000, "trial": 4, "phase": "out", "dx": -4.680066563641299, "dy": 0.0}
+{"name": "motion", "time": 1796087499409276000, "trial": 4, "phase": "out", "dx": -4.6834952819036815, "dy": 0.0}
+{"name": "motion", "time": 1796087499419708000, "trial": 4, "phase": "out", "dx": -4.7288785358220835, "dy": 0.0}
+{"name": "motion", "time": 1796087499430113000, "trial": 4, "phase": "out", "dx": -4.7699873480439345, "dy": 0.0}
+{"name": "motion", "time": 1796087499439893000, "trial": 4, "phase": "out", "dx": -4.515916023692554, "dy": 0.0}
+{"name": "motion", "time": 1796087499448526000, "trial": 4, "phase": "out", "dx": -3.9879997311283413, "dy": 0.0}
+{"name": "motion", "time": 1796087499458919000, "trial": 4, "phase": "out", "dx": -4.821175184507987, "dy": 0.0}
+{"name": "motion", "time": 1796087499468059000, "trial": 4, "phase": "out", "dx": -4.225519162643314, "dy": 0.0}
+{"name": "motion", "time": 1796087499478075000, "trial": 4, "phase": "out", "dx": -4.542865351644993, "dy": 0.0}
+{"name": "motion", "time": 1796087499488309000, "trial": 4, "phase": "out", "dx": -4.754994315119287, "dy": 0.0}
+{"name": "motion", "time": 1796087499498699000, "trial": 4, "phase": "out", "dx": -4.687807051767931, "dy": 0.0}
+{"name": "motion", "time": 1796087499507449000, "trial": 4, "phase": "out", "dx": -3.933011442567948, "dy": 0.0}
+{"name": "motion", "time": 1796087499517283000, "trial": 4, "phase": "out", "dx": -4.3487721543551, "dy": 0.0}
+{"name": "motion", "time": 1796087499527726000, "trial": 4, "phase": "out", "dx": -4.597477082169938, "dy": 0.0}
+{"name": "motion", "time": 1796087499538166000, "trial": 4, "phase": "out", "dx": -4.540500222561259, "dy": 0.0}
+{"name": "motion", "time": 1796087499548588000, "trial": 4, "phase": "out", "dx": -4.486002920360081, "dy": 0.0}
+{"name": "motion", "time": 1796087499557654000, "trial": 4, "phase": "out", "dx": -3.8715514685463934, "dy": 0.0}
+{"name": "motion", "time": 1796087499566477000, "trial": 4, "phase": "out", "dx": -3.747365386600025, "dy": 0.0}
+{"name": "motion", "time": 1796087499575751000, "trial": 4, "phase": "out", "dx": -3.865629233424845, "dy": 0.0}
+{"name": "motion", "time": 1796087499584380000, "trial": 4, "phase": "out", "dx": -1.1804920145921582, "dy": 0.0}
+{"name": "stage_end", "time": 1796087499872590000, "trial": 4, "phase": "out", "samples": [180, 185, 179], "calibrated": true}
+{"name": "stage_start", "time": 1796087499878954000, "trial": 4, "phase": "return"}
+{"name": "motion", "time": 1796087500613271000, "trial": 4, "phase": "return", "dx": 0.0, "dy": -0.49566063640834046}
+{"name": "motion", "time": 1796087500623451000, "trial": 4, "phase": "return", "dx": 0.0, "dy": -2.521350978450356}
+{"name": "motion", "time": 1796087500633751000, "trial": 4, "phase": "return", "dx": 0.0, "dy": -2.958320240180713}
+{"name": "motion", "time": 1796087500643962000, "trial": 4, "phase": "return", "dx": 0.0, "dy": -3.2279432018131025}
+{"name": "motion", "time": 1796087500654372000, "trial": 4, "phase": "return", "dx": 0.0, "dy": -3.573315856057771}
+{"name": "motion", "time": 1796087500663874000, "trial": 4, "phase": "return", "dx": 1.4280242332477289, "dy": -3.5778068644128327}
+{"name": "motion", "time": 1796087500673816000, "trial": 4, "phase": "return", "dx": 5.6787834091116265, "dy": -4.168568385856618}
+{"name": "motion", "time": 1796087500683976000, "trial": 4, "phase": "return", "dx": 6.05735541885668, "dy": -4.359625033217411}
+{"name": "motion", "time": 1796087500693836000, "trial": 4, "phase": "return", "dx": 6.7210807146543505, "dy": -4.520240547229799}
+{"name": "motion", "time": 1796087500704266000, "trial": 4, "phase": "return", "dx": 8.093562127232023, "dy": -5.136301348174245}
+{"name": "motion", "time": 1796087500714703000, "trial": 4, "phase": "return", "dx": 9.150363159172038, "dy": -5.472181861136975}
+{"name": "motion", "time": 1796087500725170000, "trial": 4, "phase": "return", "dx": 6.567548264635365, "dy": -3.7592567944295783}
+{"name": "stage_end", "time": 1796087501881964000, "trial": 4, "phase": "return", "samples": [170, 175, 146], "calibrated": true}
+{"name": "cue", "time": 1796087501882126000, "trial": 5, "direction": "\u53f3"}
+{"name": "stage_start", "time": 1796087501886613000, "trial": 5, "phase": "out"}
+{"name": "stage_end", "time": 1796087503986750000, "trial": 5, "phase": "out", "samples": [185, 192, 183], "calibrated": true}
+{"name": "stage_start", "time": 1796087503993556000, "trial": 5, "phase": "return"}
+{"name": "motion", "time": 1796087504774993000, "trial": 5, "phase": "return", "dx": -3.3577979466009458, "dy": -3.0418106139908723}
+{"name": "motion", "time": 1796087504785219000, "trial": 5, "phase": "return", "dx": -0.10000936778541257, "dy": -0.09059793390371569}
+{"name": "stage_end", "time": 1796087505997989000, "trial": 5, "phase": "return", "samples": [172, 172, 168], "calibrated": true}
+{"name": "cue", "time": 1796087505998252000, "trial": 6, "direction": "\u5de6"}
+{"name": "stage_start", "time": 1796087506004571000, "trial": 6, "phase": "out"}
+{"name": "stage_end", "time": 1796087508109881000, "trial": 6, "phase": "out", "samples": [178, 180, 172], "calibrated": true}
+{"name": "stage_start", "time": 1796087508116160000, "trial": 6, "phase": "return"}
+{"name": "stage_end", "time": 1796087510116576000, "trial": 6, "phase": "return", "samples": [178, 182, 178], "calibrated": true}
+{"name": "cue", "time": 1796087510117711000, "trial": 7, "direction": "\u4e0a"}
+{"name": "stage_start", "time": 1796087510123057000, "trial": 7, "phase": "out"}
+{"name": "motion", "time": 1796087511297431000, "trial": 7, "phase": "out", "dx": 0.0, "dy": 0.6451113473330171}
+{"name": "motion", "time": 1796087511306694000, "trial": 7, "phase": "out", "dx": 0.0, "dy": 1.4997183060328667}
+{"name": "motion", "time": 1796087511473989000, "trial": 7, "phase": "out", "dx": -4.690177554762318, "dy": 0.0}
+{"name": "motion", "time": 1796087511483939000, "trial": 7, "phase": "out", "dx": -5.942994157264079, "dy": 1.4674467120580958}
+{"name": "motion", "time": 1796087511492354000, "trial": 7, "phase": "out", "dx": -5.637753942460813, "dy": 1.5400980173288314}
+{"name": "motion", "time": 1796087511502576000, "trial": 7, "phase": "out", "dx": -7.570336890248646, "dy": 2.0483687110761966}
+{"name": "motion", "time": 1796087511511645000, "trial": 7, "phase": "out", "dx": -7.2644760550179255, "dy": 1.9599390138784694}
+{"name": "motion", "time": 1796087511520543000, "trial": 7, "phase": "out", "dx": -7.948065915415468, "dy": 2.1633423624521817}
+{"name": "motion", "time": 1796087511531012000, "trial": 7, "phase": "out", "dx": -10.219421329075772, "dy": 3.0182268836118995}
+{"name": "motion", "time": 1796087511541363000, "trial": 7, "phase": "out", "dx": -10.804140001542091, "dy": 3.3690179448341153}
+{"name": "motion", "time": 1796087511551025000, "trial": 7, "phase": "out", "dx": -10.3476881242911, "dy": 3.354079588430886}
+{"name": "motion", "time": 1796087511561436000, "trial": 7, "phase": "out", "dx": -11.75338649367684, "dy": 4.091264847303769}
+{"name": "motion", "time": 1796087511569900000, "trial": 7, "phase": "out", "dx": -9.967018718383645, "dy": 3.7439491093855453}
+{"name": "motion", "time": 1796087511579304000, "trial": 7, "phase": "out", "dx": -11.488353697958496, "dy": 4.657976711871382}
+{"name": "motion", "time": 1796087511589755000, "trial": 7, "phase": "out", "dx": -13.236863890193174, "dy": 5.876004475800711}
+{"name": "motion", "time": 1796087511598242000, "trial": 7, "phase": "out", "dx": -7.7971506429708635, "dy": 3.657492363496768}
+{"name": "stage_end", "time": 1796087512229982000, "trial": 7, "phase": "out", "samples": [183, 185, 183], "calibrated": true}
+{"name": "stage_start", "time": 1796087512237696000, "trial": 7, "phase": "return"}
+{"name": "motion", "time": 1796087513159475000, "trial": 7, "phase": "return", "dx": -0.3105069264311373, "dy": 0.0}
+{"name": "motion", "time": 1796087513168617000, "trial": 7, "phase": "return", "dx": -5.354050833952995, "dy": 0.0}
+{"name": "motion", "time": 1796087513179054000, "trial": 7, "phase": "return", "dx": -7.267786748537692, "dy": -3.1848960630496728}
+{"name": "motion", "time": 1796087513188112000, "trial": 7, "phase": "return", "dx": -7.389198246001019, "dy": -3.170724687247481}
+{"name": "motion", "time": 1796087513198478000, "trial": 7, "phase": "return", "dx": -0.7643115355953661, "dy": -0.3279681196768266}
+{"name": "stage_end", "time": 1796087514245949000, "trial": 7, "phase": "return", "samples": [186, 190, 184], "calibrated": true}
+{"name": "cue", "time": 1796087514246210000, "trial": 8, "direction": "\u4e0b"}
+{"name": "stage_start", "time": 1796087514252740000, "trial": 8, "phase": "out"}
+{"name": "motion", "time": 1796087515463034000, "trial": 8, "phase": "out", "dx": 6.124040563379095, "dy": 1.9047379387281178}
+{"name": "motion", "time": 1796087515701962000, "trial": 8, "phase": "out", "dx": -1.8186028687612499, "dy": 0.0}
+{"name": "motion", "time": 1796087515711195000, "trial": 8, "phase": "out", "dx": -3.1473089210826735, "dy": 0.0}
+{"name": "motion", "time": 1796087515721644000, "trial": 8, "phase": "out", "dx": -4.357099092806112, "dy": 0.0}
+{"name": "motion", "time": 1796087515732028000, "trial": 8, "phase": "out", "dx": -4.852032023779329, "dy": 0.0}
+{"name": "motion", "time": 1796087515740557000, "trial": 8, "phase": "out", "dx": -4.147342379164082, "dy": 0.0}
+{"name": "motion", "time": 1796087515750951000, "trial": 8, "phase": "out", "dx": -5.42949172802261, "dy": 0.0}
+{"name": "motion", "time": 1796087515761374000, "trial": 8, "phase": "out", "dx": -5.726426652365118, "dy": 0.0}
+{"name": "motion", "time": 1796087515769790000, "trial": 8, "phase": "out", "dx": -4.7650045638835365, "dy": 0.0}
+{"name": "motion", "time": 1796087515779807000, "trial": 8, "phase": "out", "dx": -5.7928963967695974, "dy": 0.0}
+{"name": "motion", "time": 1796087515790058000, "trial": 8, "phase": "out", "dx": -5.907422769192776, "dy": 0.0}
+{"name": "motion", "time": 1796087515800246000, "trial": 8, "phase": "out", "dx": -6.164243664185289, "dy": 0.0}
+{"name": "motion", "time": 1796087515810230000, "trial": 8, "phase": "out", "dx": -5.966735604271925, "dy": 0.0}
+{"name": "motion", "time": 1796087515820094000, "trial": 8, "phase": "out", "dx": -5.912508082037443, "dy": 0.0}
+{"name": "motion", "time": 1796087515829931000, "trial": 8, "phase": "out", "dx": -5.923697480702829, "dy": 0.0}
+{"name": "motion", "time": 1796087515838895000, "trial": 8, "phase": "out", "dx": -5.367612550973376, "dy": 0.0}
+{"name": "motion", "time": 1796087515849311000, "trial": 8, "phase": "out", "dx": -6.229859343951075, "dy": 0.0}
+{"name": "motion", "time": 1796087515859325000, "trial": 8, "phase": "out", "dx": -5.9991629644273035, "dy": 0.0}
+{"name": "motion", "time": 1796087515869357000, "trial": 8, "phase": "out", "dx": -5.932748125828693, "dy": 0.0}
+{"name": "motion", "time": 1796087515879723000, "trial": 8, "phase": "out", "dx": -6.156957144698591, "dy": 0.0}
+{"name": "motion", "time": 1796087515890135000, "trial": 8, "phase": "out", "dx": -6.100786578853195, "dy": 0.0}
+{"name": "motion", "time": 1796087515898836000, "trial": 8, "phase": "out", "dx": -5.027929791740636, "dy": 0.0}
+{"name": "motion", "time": 1796087515909190000, "trial": 8, "phase": "out", "dx": -5.989331720466145, "dy": 0.0}
+{"name": "motion", "time": 1796087515919605000, "trial": 8, "phase": "out", "dx": -5.941974063205221, "dy": 0.0}
+{"name": "motion", "time": 1796087515930084000, "trial": 8, "phase": "out", "dx": -5.788444872124318, "dy": 0.0}
+{"name": "motion", "time": 1796087515939897000, "trial": 8, "phase": "out", "dx": -5.352374009600584, "dy": 0.0}
+{"name": "motion", "time": 1796087515950296000, "trial": 8, "phase": "out", "dx": -5.680324911127729, "dy": 0.0}
+{"name": "motion", "time": 1796087515960717000, "trial": 8, "phase": "out", "dx": -2.064280740824832, "dy": 0.0}
+{"name": "stage_end", "time": 1796087516361220000, "trial": 8, "phase": "out", "samples": [156, 160, 155], "calibrated": true}
+{"name": "stage_start", "time": 1796087516368783000, "trial": 8, "phase": "return"}
+{"name": "stage_end", "time": 1796087518371267000, "trial": 8, "phase": "return", "samples": [183, 184, 180], "calibrated": true}
+{"name": "cue", "time": 1796087518371489000, "trial": 9, "direction": "\u53f3"}
+{"name": "stage_start", "time": 1796087518377110000, "trial": 9, "phase": "out"}
+{"name": "motion", "time": 1796087519807857000, "trial": 9, "phase": "out", "dx": -0.5772082387722591, "dy": 0.0}
+{"name": "motion", "time": 1796087519818150000, "trial": 9, "phase": "out", "dx": -2.790071396493737, "dy": 0.0}
+{"name": "motion", "time": 1796087519827195000, "trial": 9, "phase": "out", "dx": -2.578951956727623, "dy": 0.0}
+{"name": "motion", "time": 1796087519837606000, "trial": 9, "phase": "out", "dx": -3.1160391833119796, "dy": 0.0}
+{"name": "motion", "time": 1796087519847655000, "trial": 9, "phase": "out", "dx": -3.167151604350721, "dy": 0.0}
+{"name": "motion", "time": 1796087519858070000, "trial": 9, "phase": "out", "dx": -3.56646784551004, "dy": 0.0}
+{"name": "motion", "time": 1796087519868449000, "trial": 9, "phase": "out", "dx": -3.570886030547031, "dy": 0.0}
+{"name": "motion", "time": 1796087519878874000, "trial": 9, "phase": "out", "dx": -3.609078714047942, "dy": 0.0}
+{"name": "motion", "time": 1796087519889348000, "trial": 9, "phase": "out", "dx": -3.7284291950778616, "dy": 0.0}
+{"name": "motion", "time": 1796087519900380000, "trial": 9, "phase": "out", "dx": -4.011878207580189, "dy": 0.0}
+{"name": "motion", "time": 1796087519910763000, "trial": 9, "phase": "out", "dx": -3.808224756511433, "dy": 0.0}
+{"name": "motion", "time": 1796087519919742000, "trial": 9, "phase": "out", "dx": -3.2538117475141335, "dy": 0.0}
+{"name": "motion", "time": 1796087519930133000, "trial": 9, "phase": "out", "dx": -3.712474394854942, "dy": 0.0}
+{"name": "motion", "time": 1796087519940592000, "trial": 9, "phase": "out", "dx": -3.6218993677003786, "dy": 0.0}
+{"name": "motion", "time": 1796087519950960000, "trial": 9, "phase": "out", "dx": -3.4757955525021833, "dy": 0.0}
+{"name": "motion", "time": 1796087519961370000, "trial": 9, "phase": "out", "dx": -3.197322076161477, "dy": 0.0}
+{"name": "motion", "time": 1796087519971801000, "trial": 9, "phase": "out", "dx": -3.106699580338737, "dy": 0.0}
+{"name": "motion", "time": 1796087519982200000, "trial": 9, "phase": "out", "dx": -2.970370974437624, "dy": 0.0}
+{"name": "motion", "time": 1796087519991289000, "trial": 9, "phase": "out", "dx": -2.4162524747083327, "dy": 0.0}
+{"name": "motion", "time": 1796087520000874000, "trial": 9, "phase": "out", "dx": -2.4067270900116373, "dy": 0.0}
+{"name": "motion", "time": 1796087520010677000, "trial": 9, "phase": "out", "dx": -2.2394514813323436, "dy": 0.0}
+{"name": "motion", "time": 1796087520020436000, "trial": 9, "phase": "out", "dx": -2.049166255270368, "dy": 0.0}
+{"name": "motion", "time": 1796087520030794000, "trial": 9, "phase": "out", "dx": -1.9611606219635662, "dy": 0.0}
+{"name": "motion", "time": 1796087520041238000, "trial": 9, "phase": "out", "dx": -1.731946360581, "dy": 0.0}
+{"name": "motion", "time": 1796087520051633000, "trial": 9, "phase": "out", "dx": -1.49841075692523, "dy": 0.0}
+{"name": "motion", "time": 1796087520060856000, "trial": 9, "phase": "out", "dx": -1.1405446922339995, "dy": 0.0}
+{"name": "motion", "time": 1796087520071004000, "trial": 9, "phase": "out", "dx": -0.9919493014320929, "dy": 0.0}
+{"name": "motion", "time": 1796087520081397000, "trial": 9, "phase": "out", "dx": -0.9035539800317102, "dy": 0.0}
+{"name": "motion", "time": 1796087520090730000, "trial": 9, "phase": "out", "dx": -0.7103471308506442, "dy": 0.0}
+{"name": "motion", "time": 1796087520099448000, "trial": 9, "phase": "out", "dx": -0.5625284104680082, "dy": 0.0}
+{"name": "motion", "time": 1796087520108884000, "trial": 9, "phase": "out", "dx": -0.4838628406798893, "dy": 0.0}
+{"name": "motion", "time": 1796087520119232000, "trial": 9, "phase": "out", "dx": -0.4312456456728305, "dy": 0.0}
+{"name": "motion", "time": 1796087520129591000, "trial": 9, "phase": "out", "dx": -0.33705818667272525, "dy": 0.0}
+{"name": "motion", "time": 1796087520140047000, "trial": 9, "phase": "out", "dx": -0.2635600678643429, "dy": 0.0}
+{"name": "motion", "time": 1796087520148640000, "trial": 9, "phase": "out", "dx": -0.18038390619844474, "dy": 0.0}
+{"name": "motion", "time": 1796087520159084000, "trial": 9, "phase": "out", "dx": -0.1946294013607766, "dy": 0.0}
+{"name": "motion", "time": 1796087520169560000, "trial": 9, "phase": "out", "dx": -0.2344774310582386, "dy": 0.0}
+{"name": "motion", "time": 1796087520179974000, "trial": 9, "phase": "out", "dx": -0.27579841359394586, "dy": 0.0}
+{"name": "motion", "time": 1796087520189870000, "trial": 9, "phase": "out", "dx": -0.3029808967722959, "dy": 0.0}
+{"name": "motion", "time": 1796087520199178000, "trial": 9, "phase": "out", "dx": -0.35133974760434156, "dy": 0.0}
+{"name": "motion", "time": 1796087520209632000, "trial": 9, "phase": "out", "dx": -0.4670298061587653, "dy": 0.0}
+{"name": "motion", "time": 1796087520219041000, "trial": 9, "phase": "out", "dx": -0.47118805768446625, "dy": 0.0}
+{"name": "motion", "time": 1796087520229314000, "trial": 9, "phase": "out", "dx": -0.5674307509693366, "dy": 0.0}
+{"name": "motion", "time": 1796087520238476000, "trial": 9, "phase": "out", "dx": -0.5227150663772085, "dy": 0.0}
+{"name": "motion", "time": 1796087520248596000, "trial": 9, "phase": "out", "dx": -0.5830205390260992, "dy": 0.0}
+{"name": "motion", "time": 1796087520257242000, "trial": 9, "phase": "out", "dx": -0.3336644776373358, "dy": 0.0}
+{"name": "stage_end", "time": 1796087520480068000, "trial": 9, "phase": "out", "samples": [185, 185, 183], "calibrated": true}
+{"name": "stage_start", "time": 1796087520487414000, "trial": 9, "phase": "return"}
+{"name": "stage_end", "time": 1796087522488865000, "trial": 9, "phase": "return", "samples": [168, 172, 163], "calibrated": true}
+{"name": "cue", "time": 1796087522489089000, "trial": 10, "direction": "\u5de6"}
+{"name": "stage_start", "time": 1796087522494819000, "trial": 10, "phase": "out"}
+{"name": "stage_end", "time": 1796087524597594000, "trial": 10, "phase": "out", "samples": [180, 183, 178], "calibrated": true}
+{"name": "stage_start", "time": 1796087524604218000, "trial": 10, "phase": "return"}
+{"name": "stage_end", "time": 1796087526609582000, "trial": 10, "phase": "return", "samples": [182, 186, 181], "calibrated": true}
+{"name": "cue", "time": 1796087526609824000, "trial": 11, "direction": "\u4e0a"}
+{"name": "stage_start", "time": 1796087526616590000, "trial": 11, "phase": "out"}
+{"name": "motion", "time": 1796087527751006000, "trial": 11, "phase": "out", "dx": 4.977630236858795, "dy": 0.0}
+{"name": "motion", "time": 1796087527759694000, "trial": 11, "phase": "out", "dx": 6.01398354747003, "dy": 0.0}
+{"name": "motion", "time": 1796087527768571000, "trial": 11, "phase": "out", "dx": 6.793186372086038, "dy": 0.0}
+{"name": "motion", "time": 1796087527778969000, "trial": 11, "phase": "out", "dx": 8.679151893039474, "dy": 0.0}
+{"name": "motion", "time": 1796087527789407000, "trial": 11, "phase": "out", "dx": 9.214936986400218, "dy": 0.0}
+{"name": "motion", "time": 1796087527799591000, "trial": 11, "phase": "out", "dx": 9.04357797736239, "dy": 0.0}
+{"name": "motion", "time": 1796087527808696000, "trial": 11, "phase": "out", "dx": 8.002198373913227, "dy": 0.0}
+{"name": "motion", "time": 1796087527819154000, "trial": 11, "phase": "out", "dx": 4.0763484583216565, "dy": 0.0}
+{"name": "stage_end", "time": 1796087528724871000, "trial": 11, "phase": "out", "samples": [172, 176, 168], "calibrated": true}
+{"name": "stage_start", "time": 1796087528731572000, "trial": 11, "phase": "return"}
+{"name": "motion", "time": 1796087529992278000, "trial": 11, "phase": "return", "dx": -0.824020506759135, "dy": 0.0}
+{"name": "motion", "time": 1796087530002863000, "trial": 11, "phase": "return", "dx": -3.2666580684971187, "dy": 0.0}
+{"name": "motion", "time": 1796087530013079000, "trial": 11, "phase": "return", "dx": -3.093341804173354, "dy": 0.0}
+{"name": "motion", "time": 1796087530023500000, "trial": 11, "phase": "return", "dx": -2.957523069240234, "dy": 0.0}
+{"name": "motion", "time": 1796087530031977000, "trial": 11, "phase": "return", "dx": -2.3136932869897686, "dy": 0.0}
+{"name": "motion", "time": 1796087530042442000, "trial": 11, "phase": "return", "dx": -2.7256227791960512, "dy": 0.0}
+{"name": "motion", "time": 1796087530052847000, "trial": 11, "phase": "return", "dx": -2.622312841023595, "dy": 0.0}
+{"name": "motion", "time": 1796087530063244000, "trial": 11, "phase": "return", "dx": -2.4971423641925212, "dy": 0.0}
+{"name": "motion", "time": 1796087530073163000, "trial": 11, "phase": "return", "dx": -2.3086280809647826, "dy": 0.0}
+{"name": "motion", "time": 1796087530083485000, "trial": 11, "phase": "return", "dx": -2.4294603778104076, "dy": 0.0}
+{"name": "motion", "time": 1796087530093680000, "trial": 11, "phase": "return", "dx": -2.3662395656318718, "dy": 0.0}
+{"name": "motion", "time": 1796087530103584000, "trial": 11, "phase": "return", "dx": -0.7726018324634613, "dy": 0.0}
+{"name": "stage_end", "time": 1796087530732292000, "trial": 11, "phase": "return", "samples": [174, 175, 167], "calibrated": true}
+{"name": "cue", "time": 1796087530732474000, "trial": 12, "direction": "\u4e0b"}
+{"name": "stage_start", "time": 1796087530738802000, "trial": 12, "phase": "out"}
+{"name": "motion", "time": 1796087531787659000, "trial": 12, "phase": "out", "dx": 4.44787728459936, "dy": 0.0}
+{"name": "motion", "time": 1796087531798056000, "trial": 12, "phase": "out", "dx": 10.660266867091487, "dy": 1.2936112714845214}
+{"name": "motion", "time": 1796087531808513000, "trial": 12, "phase": "out", "dx": 14.865497082399688, "dy": 3.331304051212008}
+{"name": "motion", "time": 1796087531818919000, "trial": 12, "phase": "out", "dx": 17.72709612931661, "dy": 3.934883843372515}
+{"name": "motion", "time": 1796087531829365000, "trial": 12, "phase": "out", "dx": 17.741779847353797, "dy": 3.9381431885266043}
+{"name": "motion", "time": 1796087531839734000, "trial": 12, "phase": "out", "dx": 18.89172121432959, "dy": 4.18425181516906}
+{"name": "motion", "time": 1796087531848472000, "trial": 12, "phase": "out", "dx": 17.557159423800236, "dy": 3.8774271124183812}
+{"name": "motion", "time": 1796087531857787000, "trial": 12, "phase": "out", "dx": 20.003961604203617, "dy": 4.407737067775957}
+{"name": "motion", "time": 1796087531867905000, "trial": 12, "phase": "out", "dx": 23.31092091179151, "dy": 5.123680145746954}
+{"name": "motion", "time": 1796087531877069000, "trial": 12, "phase": "out", "dx": 13.250951260170892, "dy": 2.908374648502022}
+{"name": "stage_end", "time": 1796087532844352000, "trial": 12, "phase": "out", "samples": [189, 194, 185], "calibrated": true}
+{"name": "stage_start", "time": 1796087532851522000, "trial": 12, "phase": "return"}
+{"name": "motion", "time": 1796087533872238000, "trial": 12, "phase": "return", "dx": -3.178981643072953, "dy": 0.0}
+{"name": "motion", "time": 1796087533882634000, "trial": 12, "phase": "return", "dx": -10.561376758744252, "dy": 1.6782664437320307}
+{"name": "motion", "time": 1796087533893088000, "trial": 12, "phase": "return", "dx": -7.135482459434477, "dy": 2.8394229475319337}
+{"name": "stage_end", "time": 1796087534860661000, "trial": 12, "phase": "return", "samples": [163, 169, 162], "calibrated": true}
+{"name": "complete", "time": 1796087534860921000}

@@ -78,6 +78,8 @@ The independently timed mode trains on windows around the supplied releases, ste
 
 The branch ships both trained Wear OS classifiers in `project/models/`. The release classifier uses cue-marked recordings and can trigger early on high-confidence releases. Both classifiers share a one-second cooldown. A model placed directly in `project/` overrides the corresponding bundled model, so retraining keeps local weights separate.
 
+The [Wear OS live trials](project/watch_trials/README.md) include the raw packet capture, cue log, and derived labels used to train the release classifier. Run `python3 project/train_watch_release.py` from the repository root to rebuild it.
+
 ### Train the steering model
 
 ```sh
